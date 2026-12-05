@@ -107,6 +107,11 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* The keyboard is up: the buttons wait until it goes. */
+.count[data-keyboard] .dock__bar {
+  display: none;
+}
+
 .dock__item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

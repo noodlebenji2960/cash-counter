@@ -35,7 +35,7 @@ export function PiecesTable({ caption, pieces }: Props) {
         {rows.map((d) => {
           const count = pieces[denomKey(d)] ?? 0;
           return (
-            <tr key={d.cents} data-roll={d.rollColor ?? undefined}>
+            <tr key={d.cents}>
               <td>
                 <DenominationGlyph denomination={d} labelled />
               </td>

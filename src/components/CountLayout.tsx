@@ -89,6 +89,30 @@ export function CountLayout({ notice, viewsLabel, views, total, dock }: Props) {
     };
   }, []);
 
+  // A phone's keyboard takes a large bite out of the screen. While it is up, only the total
+  // stays at the foot, just above the keys; the breakdown buttons come back with the screen.
+  // (Measured as the visible height at the page's own zoom, so pinching in does not count.)
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    let width = window.innerWidth;
+    let tallest = 0;
+    const check = () => {
+      if (window.innerWidth !== width) {
+        // Turned on its side: start again.
+        width = window.innerWidth;
+        tallest = 0;
+      }
+      const height = view.height * view.scale;
+      tallest = Math.max(tallest, height);
+      setKeyboard(height < tallest * 0.8);
+    };
+    check();
+    view.addEventListener("resize", check);
+    return () => view.removeEventListener("resize", check);
+  }, []);
+
   // Escape folds an open breakdown away, as it would close a sheet.
   useEffect(() => {
     if (!open) return;
@@ -102,7 +126,7 @@ export function CountLayout({ notice, viewsLabel, views, total, dock }: Props) {
   return (
     // The fields of all the views form one set of columns: the keypad's "next" runs on from
     // the coins into the notes.
-    <div className="count" data-columns ref={rootRef}>
+    <div className="count" data-columns data-keyboard={keyboard || undefined} ref={rootRef}>
       {notice}
       <Pivot label={viewsLabel} views={views} />
 

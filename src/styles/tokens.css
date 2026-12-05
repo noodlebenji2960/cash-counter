@@ -47,15 +47,6 @@
   --chart-grid: light-dark(#dcdcdc, #333333);
   --chart-axis: light-dark(#a8a8a8, #5a5a5a);
 
-  /* Wrapper colours of bank coin rolls */
-  --roll-purple: #8e5bd6;
-  --roll-yellow: #e2b007;
-  --roll-green: #2e9e4f;
-  --roll-orange: #f08a24;
-  --roll-blue: #2f7fe0;
-  --roll-pink: #ec6fa8;
-  --roll-grey: #8a9099;
-
   /* Shape: one border weight, and a smallest comfortable touch target */
   --line: 2px;
   --tap: 44px;

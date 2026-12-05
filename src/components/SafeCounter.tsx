@@ -64,7 +64,7 @@ export function SafeCounter({ name, rows, others, onRowChange, onOthersChange }:
           const row = rows[key] ?? EMPTY_SAFE_ROW;
           const denomination = denominationLabel(d, locale);
           return (
-            <div className="row" key={key} data-roll={d.rollColor ?? undefined}>
+            <div className="row" key={key}>
               <span className="row__picture">
                 <DenominationGlyph denomination={d} labelled />
               </span>

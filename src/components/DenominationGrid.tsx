@@ -100,7 +100,6 @@ export function DenominationGrid({
           <div
             className="row"
             key={key}
-            data-roll={d.rollColor ?? undefined}
             onFocus={onFocus}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) setTypingIn(null);

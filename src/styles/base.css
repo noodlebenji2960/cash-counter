@@ -105,29 +105,6 @@ a {
   cursor: pointer;
 }
 
-/* The colour of a coin's bank roll, for whatever wants to show it. */
-[data-roll="purple"] {
-  --roll: var(--roll-purple);
-}
-[data-roll="yellow"] {
-  --roll: var(--roll-yellow);
-}
-[data-roll="green"] {
-  --roll: var(--roll-green);
-}
-[data-roll="orange"] {
-  --roll: var(--roll-orange);
-}
-[data-roll="blue"] {
-  --roll: var(--roll-blue);
-}
-[data-roll="pink"] {
-  --roll: var(--roll-pink);
-}
-[data-roll="grey"] {
-  --roll: var(--roll-grey);
-}
-
 .muted {
   color: var(--text-2);
 }
@@ -345,6 +322,11 @@ textarea,
   outline: none;
   border-color: var(--text);
   box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.input::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .input::placeholder {
