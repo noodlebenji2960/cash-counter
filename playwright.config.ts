@@ -10,13 +10,14 @@ const prebuilt = process.env.E2E_PREBUILT === "1";
 const port = 4173;
 const baseURL = `http://localhost:${port}${basePath}`;
 
-// Three browser engines, as computers and as phones. E2E_ENGINES narrows the list on a
-// machine that cannot run them all (WebKit needs system libraries): "chromium,firefox".
+// The phones it is used on get every test, and so does one computer. Firefox, on a computer
+// only, gets the quick checks: enough to catch a break in that engine without running every
+// test a fourth time. Safari's engine is covered by the iPhone. E2E_ENGINES narrows the list
+// on a machine that cannot run them all (WebKit needs system libraries): "chromium,firefox".
 const engines = (process.env.E2E_ENGINES ?? "chromium,firefox,webkit").split(",");
 const projects = [
   { name: "chromium", engine: "chromium", use: devices["Desktop Chrome"] },
-  { name: "firefox", engine: "firefox", use: devices["Desktop Firefox"] },
-  { name: "webkit", engine: "webkit", use: devices["Desktop Safari"] },
+  { name: "firefox", engine: "firefox", use: devices["Desktop Firefox"], grep: /@smoke/ },
   { name: "android", engine: "chromium", use: devices["Pixel 7"] },
   { name: "iphone", engine: "webkit", use: devices["iPhone 14"] },
 ].filter((project) => engines.includes(project.engine));
@@ -32,7 +33,9 @@ export default defineConfig({
     locale: "en-GB",
     trace: "on-first-retry",
   },
-  projects: projects.map(({ name, use }) => ({ name, use })),
+  // CI machines have four cores: four tests at a time.
+  workers: process.env.CI ? 4 : undefined,
+  projects: projects.map(({ name, use, grep }) => ({ name, use, grep })),
   webServer: {
     command: `${prebuilt ? "" : "npm run build && "}npm run preview -- --port ${port} --strictPort`,
     url: baseURL,

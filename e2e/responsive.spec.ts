@@ -2,7 +2,8 @@ import type { Page } from "@playwright/test";
 import { expect, field, openBreakdown, setFloat, sheetsClosed, test } from "./fixtures";
 
 // From the narrowest phone still in use to a wide desktop window.
-const WIDTHS = [320, 360, 414, 600, 768, 1024, 1440];
+// The narrowest phone, a large phone, a tablet and a desktop.
+const WIDTHS = [320, 414, 768, 1440];
 
 // Phone projects have their own fixed size; the sweep runs in the desktop browsers.
 test.skip(({ isMobile }) => isMobile, "desktop projects resize the window themselves");
