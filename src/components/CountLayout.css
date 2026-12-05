@@ -14,7 +14,7 @@
 }
 
 /* The count takes all the height there is down to the dock, so the views fill it: a swipe
-   works anywhere between the header and their names, which sit just above the total. */
+   works anywhere between their names and the total. */
 .screen:has(> .count) {
   display: flex;
   flex-direction: column;
@@ -46,7 +46,7 @@
 }
 
 /* Each view's rows sit in the middle of the space; when they are taller than it, they start
-   at its top rather than spilling over the header. */
+   at its top rather than spilling over the names. */
 .count .pivot__view {
   display: flex;
   flex-direction: column;

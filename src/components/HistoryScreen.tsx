@@ -1,4 +1,4 @@
-import { Table } from "lucide-react";
+import { Banknote, Coins, StickyNote, Table } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { denomKey, denominations } from "../domain/currency";
@@ -77,6 +77,7 @@ export function HistoryScreen({ series, id }: Props) {
       {
         id: "coins",
         label: t("viewCoins"),
+        icon: Coins,
         content: (
           <HistoryFigure
             title={t("historyCoinsIn", { name: item.name })}
@@ -87,6 +88,7 @@ export function HistoryScreen({ series, id }: Props) {
       {
         id: "notes",
         label: t("viewNotes"),
+        icon: Banknote,
         content: (
           <HistoryFigure
             title={t("historyNotesIn", { name: item.name })}
@@ -99,6 +101,7 @@ export function HistoryScreen({ series, id }: Props) {
       views.push({
         id: "other",
         label: t("viewOther"),
+        icon: StickyNote,
         content: (
           <HistoryFigure
             title={t("historyOthersIn", { name: item.name })}

@@ -2,9 +2,8 @@
  * The rows of a count, the same on a till and in a safe: the note or coin, then its fields
  * and what they come to. They look like the float and bank breakdowns: rows edge to edge
  * across the screen, a hairline between them, a coin's row in the colour of its bank roll
- * (a bar down the left and a wash), and the figures on the row itself rather than in boxes.
- * A field shows its frame only while it is being typed in; the row being typed in is washed
- * more strongly.
+ * (a bar down the left and a wash). A field has only a faint outline until it is typed in;
+ * the row being typed in is washed more strongly.
  */
 
 .rows {
@@ -41,7 +40,7 @@
      place to tap. */
   align-items: stretch;
   min-height: 48px;
-  background: color-mix(in oklab, var(--roll, transparent) 14%, var(--surface));
+  background: color-mix(in oklab, var(--roll, transparent) 14%, transparent);
   transition: background-color var(--dur-fast) var(--ease-out);
   /* Auto scroll stops the row just below the header that stays at the top. */
   scroll-margin-top: calc(var(--header, 0rem) + env(safe-area-inset-top, 0px) + var(--space-2));
@@ -52,7 +51,7 @@
 }
 
 .row:focus-within {
-  background: color-mix(in oklab, var(--roll, var(--accent)) 28%, var(--surface));
+  background: color-mix(in oklab, var(--roll, var(--accent)) 28%, transparent);
 }
 
 /* The field being typed in, or one that is wrong, draws its frame over its neighbours'. */
@@ -62,15 +61,32 @@
   z-index: 1;
 }
 
+/* Each field inside its row with a faint outline, so it reads as a place to type; the
+   outline gives way to the full frame while it is typed in. */
 .row .input {
   min-height: 0;
+  margin-block: var(--space-1);
   padding: 0 var(--space-2);
   border-color: transparent;
   background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 22%, transparent);
 }
 
+/* The states of a field win over its resting look above, whatever order the styles load in. */
 .row .input:focus-visible {
+  border-color: var(--text);
   background: var(--bg);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.row .input--invalid {
+  border-color: var(--danger);
+  box-shadow: none;
+}
+
+.row .input--invalid:focus-visible {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 2px var(--danger);
 }
 
 .row__picture,

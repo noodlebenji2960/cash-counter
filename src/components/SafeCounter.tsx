@@ -115,11 +115,12 @@ export function SafeCounter({ name, rows, others, onRowChange, onOthersChange }:
       total={{ label: t("totalOf", { name }), amount: totals.grandTotal, testId: "grand-total" }}
       viewsLabel={t("denomination")}
       views={[
-        { id: "coins", label: t("viewCoins"), content: pieceRows(coins) },
-        { id: "notes", label: t("viewNotes"), content: pieceRows(notes) },
+        { id: "coins", label: t("viewCoins"), icon: Coins, content: pieceRows(coins) },
+        { id: "notes", label: t("viewNotes"), icon: Banknote, content: pieceRows(notes) },
         {
           id: "other",
           label: t("viewOther"),
+          icon: StickyNote,
           content: (
             <OtherItems
               others={others}

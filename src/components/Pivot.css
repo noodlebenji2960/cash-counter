@@ -1,15 +1,10 @@
 /* The names of the views in large light lowercase, as on a Windows phone. */
 .pivot__tabs {
   display: flex;
-  gap: var(--space-5);
+  gap: var(--space-4);
   margin-bottom: var(--space-2);
   overflow-x: auto;
   scrollbar-width: none;
-}
-
-.pivot[data-tabs-below] .pivot__tabs {
-  margin-top: var(--space-2);
-  margin-bottom: 0;
 }
 
 .pivot__tabs::-webkit-scrollbar {
@@ -17,7 +12,10 @@
 }
 
 .pivot__tab {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: 0.25em;
   min-height: var(--tap);
   padding: 0;
   border: 0;
@@ -31,6 +29,14 @@
   transition:
     color var(--dur) var(--ease-out),
     transform var(--dur-fast) var(--ease-out);
+}
+
+/* Drawn as finely as the light type beside it. */
+.pivot__icon {
+  flex: none;
+  width: 0.72em;
+  height: 0.72em;
+  stroke-width: 1.5;
 }
 
 .pivot__tab[aria-selected="true"] {

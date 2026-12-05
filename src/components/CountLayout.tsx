@@ -104,7 +104,7 @@ export function CountLayout({ notice, viewsLabel, views, total, dock }: Props) {
     // the coins into the notes.
     <div className="count" data-columns ref={rootRef}>
       {notice}
-      <Pivot label={viewsLabel} views={views} tabsBelow />
+      <Pivot label={viewsLabel} views={views} />
 
       <div className="dock">
         {section && (

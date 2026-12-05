@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { Banknote, Coins, TriangleAlert } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { splitFloat } from "../domain/breakdown";
@@ -88,8 +88,8 @@ export function TillCounter({ name, rows, float, showWeight, autoScroll, onRowCh
       total={{ label: t("totalOf", { name }), amount: total, testId: "total-cash" }}
       viewsLabel={t("denomination")}
       views={[
-        { id: "coins", label: t("viewCoins"), content: grid(coins) },
-        { id: "notes", label: t("viewNotes"), content: grid(notes, true) },
+        { id: "coins", label: t("viewCoins"), icon: Coins, content: grid(coins) },
+        { id: "notes", label: t("viewNotes"), icon: Banknote, content: grid(notes, true) },
       ]}
       dock={[
         {

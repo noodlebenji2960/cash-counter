@@ -1,15 +1,20 @@
+import type { LucideIcon } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { motionAllowed } from "../state/motion";
 import "./Pivot.css";
 
-export type PivotView = { id: string; label: string; content: ReactNode };
+export type PivotView = {
+  id: string;
+  label: string;
+  /** A picture beside the name, as coins or notes. */
+  icon?: LucideIcon;
+  content: ReactNode;
+};
 
 type Props = {
   /** What the views are, for screen readers. */
   label: string;
   views: PivotView[];
-  /** The names under the views instead of over them, by the thumb. */
-  tabsBelow?: boolean;
 };
 
 /**
@@ -18,7 +23,7 @@ type Props = {
  * does a tap on a name. Every view stays in the page, so moving down a column of fields
  * carries on into the next view by itself.
  */
-export function Pivot({ label, views, tabsBelow = false }: Props) {
+export function Pivot({ label, views }: Props) {
   const [active, setActive] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
   const panels = useRef<(HTMLElement | null)[]>([]);
@@ -75,6 +80,7 @@ export function Pivot({ label, views, tabsBelow = false }: Props) {
           onClick={() => show(index)}
           onKeyDown={onKeyDown}
         >
+          {view.icon && <view.icon className="pivot__icon" aria-hidden="true" />}
           {view.label}
         </button>
       ))}
@@ -82,8 +88,8 @@ export function Pivot({ label, views, tabsBelow = false }: Props) {
   );
 
   return (
-    <div className="pivot" data-tabs-below={tabsBelow || undefined}>
-      {!tabsBelow && names}
+    <div className="pivot">
+      {names}
       <div className="pivot__strip" ref={strip} onScroll={onScroll}>
         {views.map((view, index) => (
           <section
@@ -101,7 +107,6 @@ export function Pivot({ label, views, tabsBelow = false }: Props) {
           </section>
         ))}
       </div>
-      {tabsBelow && names}
     </div>
   );
 }

@@ -201,14 +201,14 @@ test.describe("the total while counting", () => {
     expect(Math.round(band.y + band.height)).toBeLessThanOrEqual(Math.round(buttons.y) + 1);
   });
 
-  test("the views fill the screen, their names just above the total", async ({ page }) => {
+  test("the views fill the screen from their names down to the total", async ({ page }) => {
     await openItem(page, "Till 1");
     const strip = (await page.locator(".pivot__strip").boundingBox())!;
     const names = (await page.getByRole("tablist", { name: "Denomination" }).boundingBox())!;
     const foot = (await page.locator(".dock__foot").boundingBox())!;
-    // The names of the views sit under them, just above the total's band…
-    expect(names.y).toBeGreaterThanOrEqual(strip.y + strip.height - 1);
-    expect(foot.y - (names.y + names.height)).toBeLessThan(40);
+    // The names of the views sit over them, and a swipe works anywhere down to the total…
+    expect(strip.y).toBeGreaterThanOrEqual(names.y + names.height - 1);
+    expect(strip.y + strip.height).toBeGreaterThanOrEqual(foot.y - 24);
     // …and the rows are in the middle of the space above them, or fill it.
     const view = page.getByRole("tabpanel", { name: "Coins" });
     const first = (await field(page, "€2 quantity").boundingBox())!;
