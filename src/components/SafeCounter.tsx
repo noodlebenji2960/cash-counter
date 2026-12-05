@@ -112,7 +112,7 @@ export function SafeCounter({ name, rows, others, onRowChange, onOthersChange }:
 
   return (
     <CountLayout
-      total={{ label: name, amount: totals.grandTotal, testId: "grand-total" }}
+      total={{ label: t("totalOf", { name }), amount: totals.grandTotal, testId: "grand-total" }}
       viewsLabel={t("denomination")}
       views={[
         { id: "coins", label: t("viewCoins"), content: pieceRows(coins) },

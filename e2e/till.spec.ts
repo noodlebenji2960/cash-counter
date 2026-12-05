@@ -195,21 +195,28 @@ test.describe("the total while counting", () => {
   test("is named after the till, on a band of its own above the buttons", async ({ page }) => {
     await openItem(page, "Till 2");
     await field(page, "€50 quantity").fill("2");
-    await expect(page.locator(".dock__total")).toHaveText(/^Till 2\s*€100\.00$/);
+    await expect(page.locator(".dock__total")).toHaveText(/^Till 2 total\s*€100\.00$/);
     const band = (await page.locator(".dock__total").boundingBox())!;
     const buttons = (await page.locator(".dock__bar").boundingBox())!;
     expect(Math.round(band.y + band.height)).toBeLessThanOrEqual(Math.round(buttons.y) + 1);
   });
 
-  test("the views fill the screen down to the bar, rows at their foot", async ({ page }) => {
+  test("the views fill the screen, their names just above the total", async ({ page }) => {
     await openItem(page, "Till 1");
     const strip = (await page.locator(".pivot__strip").boundingBox())!;
+    const names = (await page.getByRole("tablist", { name: "Denomination" }).boundingBox())!;
     const foot = (await page.locator(".dock__foot").boundingBox())!;
-    // A swipe works anywhere down to the total's band…
-    expect(strip.y + strip.height).toBeGreaterThanOrEqual(foot.y - 24);
-    // …and the last row sits at the bottom of it, nearest the thumb.
-    const lastRow = (await field(page, "€0.01 quantity").boundingBox())!;
-    expect(strip.y + strip.height - (lastRow.y + lastRow.height)).toBeLessThan(24);
+    // The names of the views sit under them, just above the total's band…
+    expect(names.y).toBeGreaterThanOrEqual(strip.y + strip.height - 1);
+    expect(foot.y - (names.y + names.height)).toBeLessThan(40);
+    // …and the rows are in the middle of the space above them, or fill it.
+    const view = page.getByRole("tabpanel", { name: "Coins" });
+    const first = (await field(page, "€2 quantity").boundingBox())!;
+    const last = (await field(page, "€0.01 quantity").boundingBox())!;
+    const box = (await view.boundingBox())!;
+    const above = first.y - box.y;
+    const below = box.y + box.height - (last.y + last.height);
+    expect(Math.abs(above - below)).toBeLessThan(60);
   });
 
   test("stays in view however far down the rows are", async ({ page }) => {

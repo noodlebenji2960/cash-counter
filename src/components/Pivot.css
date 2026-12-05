@@ -7,6 +7,11 @@
   scrollbar-width: none;
 }
 
+.pivot[data-tabs-below] .pivot__tabs {
+  margin-top: var(--space-2);
+  margin-bottom: 0;
+}
+
 .pivot__tabs::-webkit-scrollbar {
   display: none;
 }

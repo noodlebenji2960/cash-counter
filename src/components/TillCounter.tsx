@@ -1,5 +1,5 @@
 import { TriangleAlert } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { splitFloat } from "../domain/breakdown";
 import { denominations } from "../domain/currency";
@@ -26,9 +26,42 @@ type Props = {
 const notes = denominations.filter((d) => d.kind === "note");
 const coins = denominations.filter((d) => d.kind === "coin");
 
+type T = ReturnType<typeof useTranslation>["t"];
+
+/** Why nothing is kept as the float, when nothing is; otherwise null. */
+function floatEmpty(total: Cents, float: Cents, t: T): string | null {
+  if (total === 0) return t("floatEmptyUncounted");
+  if (float === 0) return t("floatEmptyZero");
+  return null;
+}
+
+/** Why nothing goes to the bank, when nothing does; otherwise null. */
+function bankEmpty(
+  total: Cents,
+  float: Cents,
+  split: ReturnType<typeof splitFloat>,
+  t: T,
+  locale: string,
+): string | null {
+  if (split.bankTotal > 0) return null;
+  const target = formatMoney(float, locale);
+  if (total === 0) return t("bankEmptyUncounted", { float: target });
+  if (total < float) {
+    return t("bankEmptyShort", { float: target, short: formatMoney(float - total, locale) });
+  }
+  if (split.outcome === "over") return t("bankEmptyOver", { float: target });
+  return t("bankEmptyExact", { float: target });
+}
+
+/** A breakdown, or, when it comes to nothing, why. */
+function Breakdown({ why, table }: { why: string | null; table: ReactNode }) {
+  return why ? <p className="till__why">{why}</p> : table;
+}
+
 /** Counts one till and shows what stays as the float and what goes to the bank. */
 export function TillCounter({ name, rows, float, showWeight, autoScroll, onRowChange }: Props) {
   const { t } = useTranslation();
+  const locale = useLocale();
 
   const { total, split } = useMemo(() => {
     const pieces = tillPieces(rows, denominations);
@@ -52,7 +85,7 @@ export function TillCounter({ name, rows, float, showWeight, autoScroll, onRowCh
   return (
     <CountLayout
       notice={<FloatNote total={total} float={float} split={split} />}
-      total={{ label: name, amount: total, testId: "total-cash" }}
+      total={{ label: t("totalOf", { name }), amount: total, testId: "total-cash" }}
       viewsLabel={t("denomination")}
       views={[
         { id: "coins", label: t("viewCoins"), content: grid(coins) },
@@ -64,7 +97,12 @@ export function TillCounter({ name, rows, float, showWeight, autoScroll, onRowCh
           label: t("float"),
           title: t("floatBreakdown"),
           amount: split.floatTotal,
-          content: <PiecesTable caption={t("floatBreakdown")} pieces={split.float} />,
+          content: (
+            <Breakdown
+              why={floatEmpty(total, float, t)}
+              table={<PiecesTable caption={t("floatBreakdown")} pieces={split.float} />}
+            />
+          ),
         },
         {
           id: "bank",
@@ -72,7 +110,12 @@ export function TillCounter({ name, rows, float, showWeight, autoScroll, onRowCh
           title: t("bankBreakdown"),
           amount: split.bankTotal,
           testId: "to-bank",
-          content: <PiecesTable caption={t("bankBreakdown")} pieces={split.bank} />,
+          content: (
+            <Breakdown
+              why={bankEmpty(total, float, split, t, locale)}
+              table={<PiecesTable caption={t("bankBreakdown")} pieces={split.bank} />}
+            />
+          ),
         },
       ]}
     />

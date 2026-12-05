@@ -13,8 +13,8 @@
   scroll-padding-bottom: var(--dock);
 }
 
-/* The count takes all the height there is down to the dock, so the views in the middle fill
-   it: a swipe works anywhere between their names and the bottom of the screen. */
+/* The count takes all the height there is down to the dock, so the views fill it: a swipe
+   works anywhere between the header and their names, which sit just above the total. */
 .screen:has(> .count) {
   display: flex;
   flex-direction: column;
@@ -42,11 +42,13 @@
   align-items: stretch;
 }
 
-/* Each view's rows sit at its foot, nearest the thumb. */
+/* Each view's rows sit in the middle of the space; when they are taller than it, they start
+   at its top rather than spilling over the header. */
 .count .pivot__view {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: center;
+  justify-content: safe center;
 }
 
 /* ── The dock: breakdowns at the foot of the screen, like a phone's app bar ─── */

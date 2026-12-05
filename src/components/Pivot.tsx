@@ -8,6 +8,8 @@ type Props = {
   /** What the views are, for screen readers. */
   label: string;
   views: PivotView[];
+  /** The names under the views instead of over them, by the thumb. */
+  tabsBelow?: boolean;
 };
 
 /**
@@ -16,7 +18,7 @@ type Props = {
  * does a tap on a name. Every view stays in the page, so moving down a column of fields
  * carries on into the next view by itself.
  */
-export function Pivot({ label, views }: Props) {
+export function Pivot({ label, views, tabsBelow = false }: Props) {
   const [active, setActive] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
   const panels = useRef<(HTMLElement | null)[]>([]);
@@ -55,29 +57,33 @@ export function Pivot({ label, views }: Props) {
     tabs.current[next]?.focus();
   };
 
+  const names = (
+    <div className="pivot__tabs" role="tablist" aria-label={label}>
+      {views.map((view, index) => (
+        <button
+          key={view.id}
+          ref={(element) => {
+            tabs.current[index] = element;
+          }}
+          type="button"
+          role="tab"
+          id={`${id}-tab-${view.id}`}
+          className="pivot__tab"
+          aria-selected={index === active}
+          aria-controls={`${id}-view-${view.id}`}
+          tabIndex={index === active ? 0 : -1}
+          onClick={() => show(index)}
+          onKeyDown={onKeyDown}
+        >
+          {view.label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="pivot">
-      <div className="pivot__tabs" role="tablist" aria-label={label}>
-        {views.map((view, index) => (
-          <button
-            key={view.id}
-            ref={(element) => {
-              tabs.current[index] = element;
-            }}
-            type="button"
-            role="tab"
-            id={`${id}-tab-${view.id}`}
-            className="pivot__tab"
-            aria-selected={index === active}
-            aria-controls={`${id}-view-${view.id}`}
-            tabIndex={index === active ? 0 : -1}
-            onClick={() => show(index)}
-            onKeyDown={onKeyDown}
-          >
-            {view.label}
-          </button>
-        ))}
-      </div>
+    <div className="pivot" data-tabs-below={tabsBelow || undefined}>
+      {!tabsBelow && names}
       <div className="pivot__strip" ref={strip} onScroll={onScroll}>
         {views.map((view, index) => (
           <section
@@ -95,6 +101,7 @@ export function Pivot({ label, views }: Props) {
           </section>
         ))}
       </div>
+      {tabsBelow && names}
     </div>
   );
 }

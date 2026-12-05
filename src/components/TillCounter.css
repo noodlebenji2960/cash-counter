@@ -21,3 +21,10 @@
   width: 20px;
   height: 20px;
 }
+
+/* Why a breakdown is empty: plain words where its table would be. */
+.till__why {
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--text-2);
+}

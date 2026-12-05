@@ -463,3 +463,20 @@ select.input {
     scroll-behavior: auto !important;
   }
 }
+
+/* Where the phone's own navigation bar (or the iPhone's home bar) sits over the page: the
+   grey of the buttons at the foot of a count, with the same line along its top. Nothing on
+   a device without one. */
+body::after {
+  content: "";
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 6;
+  height: env(safe-area-inset-bottom, 0px);
+  background:
+    linear-gradient(var(--rule), var(--rule)) top / 100% var(--line) no-repeat,
+    var(--surface);
+  pointer-events: none;
+}

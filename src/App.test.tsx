@@ -277,6 +277,32 @@ describe("counting a till", () => {
     expect(coins).toHaveFocus();
   });
 
+  it("says why the float or the bank comes to nothing", async () => {
+    const user = await open("Till 1");
+    await user.click(screen.getByRole("button", { name: /^Bank/ }));
+    expect(screen.getByRole("region", { name: "Bank breakdown" })).toHaveTextContent(
+      "Nothing has been counted in this till yet. Whatever it holds over its float of €100.00 goes to the bank.",
+    );
+    await user.type(field("€50 quantity"), "1");
+    expect(screen.getByRole("region", { name: "Bank breakdown" })).toHaveTextContent(
+      "everything counted stays in the till as the float, and it is still €50.00 short of €100.00.",
+    );
+    await user.type(field("€50 quantity"), "{Backspace}2");
+    expect(screen.getByRole("region", { name: "Bank breakdown" })).toHaveTextContent(
+      "what was counted is exactly the float of €100.00.",
+    );
+    // With something to bank, its breakdown instead.
+    await user.type(field("€20 quantity"), "1");
+    expect(
+      within(screen.getByRole("region", { name: "Bank breakdown" })).getByRole("table"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Float/ }));
+    expect(
+      within(screen.getByRole("region", { name: "Float breakdown" })).getByRole("table"),
+    ).toBeInTheDocument();
+  });
+
   it("puts every till in the header as a tab, and moves between them", async () => {
     const user = await open("Till 1");
     const tabs = screen.getByRole("navigation", { name: "Tills" });
@@ -292,6 +318,12 @@ describe("counting a till", () => {
     await user.click(within(tabs).getByRole("link", { name: "Till 3" }));
     expect(window.location.hash).toBe("#/tills/till-3");
     expect(screen.getByRole("heading", { level: 1, name: "Till 3" })).toBeInTheDocument();
+    // This one comes first now, and the others follow round.
+    expect(
+      within(screen.getByRole("navigation", { name: "Tills" }))
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Till 3", "Till 1", "Till 2"]);
     // The trash is the last button, with "more options" before it.
     const buttons = screen
       .getAllByRole("button")

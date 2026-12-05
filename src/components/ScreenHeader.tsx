@@ -13,7 +13,8 @@ type Props = {
   onBack: () => void;
   /**
    * The screen's neighbours, to switch between in place of the title: every till, or every
-   * safe. The one with the id `current` is this screen.
+   * safe. The one with the id `current` is this screen; it comes first, and the others
+   * follow round in their order, as the sections of a Windows phone app do.
    */
   tabs?: { label: string; current: string; items: HeaderTab[] };
   /** Buttons on the right. */
@@ -25,13 +26,17 @@ export function ScreenHeader({ title, subtitle, onBack, tabs, children }: Props)
   const { t } = useTranslation();
   const nav = useRef<HTMLElement>(null);
   const current = tabs?.current;
-  // The tab of this screen is always in view, however many there are before it.
+  // Moving to another tab brings the row back to its start, where that tab now is.
   useLayoutEffect(() => {
-    if (current === undefined) return;
-    nav.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    if (current !== undefined) nav.current?.scrollTo?.({ left: 0 });
   }, [current]);
+  const at = tabs
+    ? Math.max(
+        0,
+        tabs.items.findIndex((item) => item.id === tabs.current),
+      )
+    : 0;
+  const ordered = tabs ? [...tabs.items.slice(at), ...tabs.items.slice(0, at)] : [];
 
   return (
     <header className="screen-header">
@@ -46,7 +51,7 @@ export function ScreenHeader({ title, subtitle, onBack, tabs, children }: Props)
         </h1>
         {tabs && (
           <nav className="screen-header__tabs" aria-label={tabs.label} ref={nav}>
-            {tabs.items.map((item) => (
+            {ordered.map((item) => (
               <Link
                 key={item.id}
                 className="screen-header__tab pressable"

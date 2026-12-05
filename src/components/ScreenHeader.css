@@ -62,6 +62,7 @@
 
 .screen-header__tab[aria-current="page"] {
   color: var(--text);
+  font-weight: var(--bold);
 }
 
 .screen-header__tab:active {
