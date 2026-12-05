@@ -56,6 +56,12 @@ a {
   outline-offset: 2px;
 }
 
+/* A heading that takes focus when its screen opens (for screen readers) is not something to
+   press: no frame around it. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
 /* Icons are drawn with square ends and sharp corners, like everything else, and their
    rectangles (a note, a table) without rounded corners. */
 .lucide {

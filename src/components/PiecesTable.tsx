@@ -1,9 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { denomKey, denominations } from "../domain/currency";
 import { formatMoney } from "../domain/format";
-import type { Cents, Pieces } from "../domain/money";
+import type { Pieces } from "../domain/money";
 import { useLocale } from "../i18n/useLocale";
-import { Amount } from "./Amount";
 import { DenominationGlyph } from "./DenominationGlyph";
 import "./PiecesTable.css";
 
@@ -11,11 +10,13 @@ type Props = {
   /** What the table lists, for screen readers ("Float breakdown"). */
   caption: string;
   pieces: Pieces;
-  total: Cents;
 };
 
-/** Which pieces make up an amount (the float, or the banking), and what they come to. */
-export function PiecesTable({ caption, pieces, total }: Props) {
+/**
+ * Which pieces make up an amount (the float, or the banking). What they come to is on the
+ * button that opened it.
+ */
+export function PiecesTable({ caption, pieces }: Props) {
   const { t } = useTranslation();
   const locale = useLocale();
   const rows = denominations.filter((d) => (pieces[denomKey(d)] ?? 0) > 0);
@@ -44,16 +45,6 @@ export function PiecesTable({ caption, pieces, total }: Props) {
           );
         })}
       </tbody>
-      <tfoot>
-        <tr className="band">
-          <th scope="row" colSpan={2} className="caps">
-            {t("total")}
-          </th>
-          <td className="num">
-            <Amount value={total} />
-          </td>
-        </tr>
-      </tfoot>
     </table>
   );
 }

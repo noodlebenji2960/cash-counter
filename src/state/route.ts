@@ -9,8 +9,8 @@ import type { ScreenType } from "../domain/types";
 export type Route =
   | { view: "list"; screen: ScreenType }
   | { view: "detail"; screen: ScreenType; id: string }
-  /** The history of counts, opening on the tills or on the safes. */
-  | { view: "history"; series: ScreenType };
+  /** The history of counts: of all the tills (or safes), or of one of them. */
+  | { view: "history"; series: ScreenType; id?: string };
 
 export const HOME: Route = { view: "list", screen: "tills" };
 
@@ -26,20 +26,26 @@ function decode(part: string | undefined): string | undefined {
 /** Any address at all leads somewhere: what cannot be read falls back to a list. */
 export function parseRoute(hash: string): Route {
   const [first, second, third] = hash.replace(/^#\/?/, "").split("/");
-  if (first === "history")
-    return { view: "history", series: second === "safes" ? "safes" : "tills" };
+  if (first === "history") {
+    const series: ScreenType = second === "safes" ? "safes" : "tills";
+    const item = decode(third);
+    return item ? { view: "history", series, id: item } : { view: "history", series };
+  }
 
   // "safe" is how the first version spelt it: old links still open.
   const screen: ScreenType = first === "safes" || first === "safe" ? "safes" : "tills";
   const id = decode(second);
   if (!id) return { view: "list", screen };
   // The first version reached the history through a till or safe.
-  if (third === "history") return { view: "history", series: screen };
+  if (third === "history") return { view: "history", series: screen, id };
   return { view: "detail", screen, id };
 }
 
 export function routeHash(route: Route): string {
-  if (route.view === "history") return route.series === "safes" ? "#/history/safes" : "#/history";
+  if (route.view === "history") {
+    if (route.id) return `#/history/${route.series}/${encodeURIComponent(route.id)}`;
+    return route.series === "safes" ? "#/history/safes" : "#/history";
+  }
   if (route.view === "list") return `#/${route.screen}`;
   return `#/${route.screen}/${encodeURIComponent(route.id)}`;
 }

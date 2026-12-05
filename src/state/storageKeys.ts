@@ -10,7 +10,11 @@
 /** Pages sites of one account share an origin, so the keys carry the app's name. */
 export const STORAGE_PREFIX = "cash-counter:";
 
-export const SCHEMA = 2;
+/**
+ * 1: everything as typed text. 2: counts in cents and pieces. 3: a history line for each till
+ * and each safe, where 2 kept one for all tills together.
+ */
+export const SCHEMA = 3;
 
 export const STORE_NAMES = ["config", "cashup", "history", "settings"] as const;
 export type StoreName = (typeof STORE_NAMES)[number];

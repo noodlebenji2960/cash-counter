@@ -4,7 +4,7 @@ export const GA_ID = "G-E2E0000000";
 
 /** Where the app keeps things in localStorage (src/state/storageKeys.ts). */
 export const storageKey = (name: "config" | "cashup" | "history" | "settings") =>
-  `cash-counter:2:${name}`;
+  `cash-counter:3:${name}`;
 
 type Fixtures = {
   /**

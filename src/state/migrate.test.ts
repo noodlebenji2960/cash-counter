@@ -100,7 +100,7 @@ describe("moving on from the first version's storage", () => {
     });
   });
 
-  it("turns the history into counts, one line for the tills and one for the safes", () => {
+  it("turns the history into a line of counts for each till and each safe", () => {
     storeV1({
       history: [
         v1Entry(3 * day, "4", "2"),
@@ -115,13 +115,41 @@ describe("moving on from the first version's storage", () => {
     reloadStores();
 
     const history = historyStore.get();
-    // two 50s in till-1 plus the one in t2, then four plus one
-    expect(history.tills.map((point) => [point.timestamp, point.pieces["5000"]])).toEqual([
-      [1 * day, 3],
-      [3 * day, 5],
+    const fifties = (points: { timestamp: number; pieces: Record<string, number> }[] = []) =>
+      points.map((point) => [point.timestamp, point.pieces["5000"]]);
+    expect(fifties(history.tills["till-1"])).toEqual([
+      [1 * day, 2],
+      [3 * day, 4],
     ]);
+    // t2 held the same single 50 throughout: one count
+    expect(fifties(history.tills.t2)).toEqual([[1 * day, 1]]);
     // the safe is first counted on day 2: two rolls of 25 two-euro coins
-    expect(history.safes).toEqual([{ timestamp: 2 * day, cents: 10000 }]);
+    expect(history.safes["safe-1"]).toEqual([
+      {
+        timestamp: 2 * day,
+        pieces: expect.objectContaining({ "200": 50, "100": 0 }) as Record<string, number>,
+        others: 0,
+      },
+    ]);
+  });
+
+  it("takes everything but the history from version 2, which added all the tills together", () => {
+    const v2 = (name: string, value: unknown) =>
+      localStorage.setItem(`cash-counter:2:${name}`, JSON.stringify(value));
+    v2("cashup", { tills: { "till-1": { rows: { "5000": { qty: 3 } }, lastUpdated: 5 } } });
+    v2("history", { tills: [{ timestamp: 1, pieces: { "5000": 3 } }], safes: [] });
+    v2("settings", { theme: "dark" });
+    storeV1({ history: [v1Entry(1 * day, "2", "0")], settings: { theme: "light" } });
+
+    migrateStorage(localStorage);
+    reloadStores();
+
+    expect(cashupStore.get().tills["till-1"]?.rows["5000"]).toEqual({ qty: 3 });
+    expect(settingsStore.get().theme).toBe("dark");
+    // The history of version 1, which knew each till, rather than version 2's sum.
+    expect(historyStore.get().tills["till-1"]?.map((point) => point.pieces["5000"])).toEqual([2]);
+    // Version 2's own keys are left as they were.
+    expect(localStorage.getItem("cash-counter:2:history")).toContain('"tills":[');
   });
 
   it("leaves the first version's own keys exactly as they were", () => {
@@ -175,7 +203,7 @@ describe("moving on from the first version's storage", () => {
     expect(() => migrateStorage(localStorage)).not.toThrow();
     reloadStores();
     expect(cashupStore.get()).toEqual({ tills: {}, safes: {}, floats: {} });
-    expect(historyStore.get()).toEqual({ tills: [], safes: [] });
+    expect(historyStore.get()).toEqual({ tills: {}, safes: {} });
 
     const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new DOMException("blocked", "SecurityError");

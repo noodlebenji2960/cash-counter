@@ -106,7 +106,7 @@ test.describe("movement", () => {
     await toggle.click();
     await expect(panel).toBeVisible();
     expect(await animationName(panel)).toBe("rise-in");
-    await expect(panel.getByRole("row", { name: /Total €100.00/ })).toBeVisible();
+    await expect(panel.getByRole("row", { name: /€50 × 2 €100.00/ })).toBeVisible();
     // It fills the screen from just under the header at the top down to the bar it came from,
     // once it has finished rising into place.
     await expect.poll(() => panel.evaluate((element) => element.getAnimations().length)).toBe(0);
@@ -142,13 +142,21 @@ test.describe("movement", () => {
     await field(page, "€50 quantity").fill("3");
     // A second count, a day earlier, so that there is a line to draw.
     await page.evaluate((key) => {
+      type Point = { timestamp: number; pieces: Record<string, number>; others: number };
       const history = JSON.parse(localStorage.getItem(key)!) as {
-        tills: { timestamp: number; pieces: Record<string, number> }[];
-        safes: unknown[];
+        tills: Record<string, Point[]>;
+        safes: unknown;
       };
-      const first = history.tills[0]!;
-      const earlier = { timestamp: first.timestamp - 24 * 60 * 60 * 1000, pieces: { "5000": 2 } };
-      localStorage.setItem(key, JSON.stringify({ ...history, tills: [earlier, ...history.tills] }));
+      const points = history.tills["till-1"]!;
+      const earlier = {
+        timestamp: points[0]!.timestamp - 24 * 60 * 60 * 1000,
+        pieces: { "5000": 2 },
+        others: 0,
+      };
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...history, tills: { "till-1": [earlier, ...points] } }),
+      );
     }, storageKey("history"));
     await page.reload();
     await page.getByRole("button", { name: "More options" }).click();

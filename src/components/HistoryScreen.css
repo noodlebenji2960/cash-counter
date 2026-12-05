@@ -29,10 +29,11 @@
   font-weight: var(--light);
 }
 
+/* Long and, with a column for each line, sometimes wide: it scrolls both ways on its own. */
 .history__table {
   max-height: 22rem;
   margin-top: var(--space-4);
-  overflow-y: auto;
+  overflow: auto;
   animation: rise-in var(--dur-slow) var(--ease-out);
 }
 
@@ -44,6 +45,7 @@
 .history__table th,
 .history__table td {
   padding: var(--space-2) var(--space-4);
+  white-space: nowrap;
   border-bottom: 1px solid var(--rule);
   text-align: left;
 }

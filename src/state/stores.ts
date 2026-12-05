@@ -3,7 +3,7 @@
  * whatever it is given, so a damaged or outdated entry falls back to something usable.
  */
 
-import { EMPTY_HISTORY, type History, type SafesPoint, type TillsPoint } from "../domain/history";
+import { EMPTY_HISTORY, type CountPoint, type History } from "../domain/history";
 import { MAX_QTY, type Cents } from "../domain/money";
 import type { OtherItem, SafeRows } from "../domain/safe";
 import type { TillRows } from "../domain/till";
@@ -171,16 +171,17 @@ function parsePoints<T extends { timestamp: number }>(
 
 export function parseHistory(raw: unknown): History {
   if (!isRecord(raw)) return EMPTY_HISTORY;
-  return {
-    tills: parsePoints<TillsPoint>(raw.tills, (point, at) => ({
-      timestamp: at,
-      pieces: mapRecord(point.pieces, (qty) => whole(qty, Number.MAX_SAFE_INTEGER)),
-    })),
-    safes: parsePoints<SafesPoint>(raw.safes, (point, at) => ({
-      timestamp: at,
-      cents: whole(point.cents, Number.MAX_SAFE_INTEGER),
-    })),
-  };
+  const lines = (value: unknown) =>
+    mapRecord(value, (points) =>
+      Array.isArray(points)
+        ? parsePoints<CountPoint>(points, (point, at) => ({
+            timestamp: at,
+            pieces: mapRecord(point.pieces, (qty) => whole(qty, Number.MAX_SAFE_INTEGER)),
+            others: whole(point.others, Number.MAX_SAFE_INTEGER),
+          }))
+        : undefined,
+    );
+  return { tills: lines(raw.tills), safes: lines(raw.safes) };
 }
 
 export function parseSettings(raw: unknown): Settings {

@@ -1,9 +1,10 @@
 /**
  * The history of counts: what is kept, and the numbers the history chart draws.
  *
- * Tills and safes each have their own line of points. A point is written when a count
- * changes, never when something is cleared or removed: clearing a till after counting it
- * must not wipe that count from the record.
+ * Every till and every safe has its own line of points, and each point says how many pieces
+ * of each denomination it held (and, for a safe, what its other items were worth). A point is
+ * written when something is counted, never when it is cleared: clearing a till after counting
+ * it must not wipe that count from the record.
  */
 
 import { denomKey, type Denomination } from "./currency";
@@ -18,24 +19,23 @@ export const MAX_AGE = 365 * 24 * 60 * 60 * 1000; // 1 year
  */
 export const SESSION_GAP = 15 * 60 * 1000;
 
-/** A count of the tills: the pieces of each denomination in all of them together. */
-export interface TillsPoint {
+/** What one till or safe held at one count. */
+export interface CountPoint {
   timestamp: number;
   pieces: Pieces;
+  /** A safe's other items; always 0 for a till. */
+  others: Cents;
 }
 
-/** A count of the safes: what all of them held together. */
-export interface SafesPoint {
-  timestamp: number;
-  cents: Cents;
-}
+/** The points of each till, or of each safe, filed under its id. */
+export type ItemHistory = Record<string, CountPoint[]>;
 
 export interface History {
-  tills: TillsPoint[];
-  safes: SafesPoint[];
+  tills: ItemHistory;
+  safes: ItemHistory;
 }
 
-export const EMPTY_HISTORY: History = { tills: [], safes: [] };
+export const EMPTY_HISTORY: History = { tills: {}, safes: {} };
 
 // ── Recording ─────────────────────────────────────────────────────────────────
 
@@ -44,13 +44,9 @@ export const EMPTY_HISTORY: History = { tills: [], safes: [] };
  * same list when nothing changed. Points older than a year are dropped, and only the
  * newest hundred are kept.
  */
-export function recordPoint<T extends { timestamp: number }>(
-  points: T[],
-  point: T,
-  same: (a: T, b: T) => boolean,
-): T[] {
+export function recordPoint(points: CountPoint[], point: CountPoint): CountPoint[] {
   const last = points[points.length - 1];
-  if (last && same(last, point)) return points;
+  if (last && samePoint(last, point)) return points;
 
   const sameCount = last !== undefined && point.timestamp - last.timestamp < SESSION_GAP;
   const kept = (sameCount ? points.slice(0, -1) : points).filter(
@@ -59,36 +55,59 @@ export function recordPoint<T extends { timestamp: number }>(
   return [...kept, point].slice(-MAX_POINTS);
 }
 
-export function samePieces(a: TillsPoint, b: TillsPoint): boolean {
+/** The same count: every denomination (a missing one is none of it) and the other items. */
+export function samePoint(a: CountPoint, b: CountPoint): boolean {
+  if (a.others !== b.others) return false;
   const keys = new Set([...Object.keys(a.pieces), ...Object.keys(b.pieces)]);
   return [...keys].every((key) => (a.pieces[key] ?? 0) === (b.pieces[key] ?? 0));
 }
 
-export const sameCents = (a: SafesPoint, b: SafesPoint): boolean => a.cents === b.cents;
+/** Whether a point holds anything at all. */
+export const isEmptyPoint = (point: CountPoint): boolean =>
+  point.others === 0 && Object.values(point.pieces).every((qty) => qty === 0);
 
 // ── Chart data ────────────────────────────────────────────────────────────────
-
-/** What the chart can plot: all tills, all safes, or one denomination in the tills (its key). */
-export type Series = "tills" | "safes" | (string & {});
 
 export interface ChartPoint {
   timestamp: number;
   value: Cents;
 }
 
-export function historySeries(
-  history: History,
-  series: Series,
+/** What one denomination of a point was worth. */
+export const denominationValue = (point: CountPoint, d: Denomination): Cents =>
+  (point.pieces[denomKey(d)] ?? 0) * d.cents;
+
+/** What a point came to in all: every piece, and the other items. */
+export const pointTotal = (point: CountPoint, denoms: Denomination[]): Cents =>
+  denoms.reduce((sum, d) => sum + denominationValue(point, d), point.others);
+
+/** A line of a till's or safe's totals, one value per count. */
+export const totalLine = (points: CountPoint[], denoms: Denomination[]): ChartPoint[] =>
+  points.map((point) => ({ timestamp: point.timestamp, value: pointTotal(point, denoms) }));
+
+/** A line of what one denomination was worth, one value per count. */
+export const denominationLine = (points: CountPoint[], d: Denomination): ChartPoint[] =>
+  points.map((point) => ({ timestamp: point.timestamp, value: denominationValue(point, d) }));
+
+/** A line of what a safe's other items were worth. */
+export const othersLine = (points: CountPoint[]): ChartPoint[] =>
+  points.map((point) => ({ timestamp: point.timestamp, value: point.others }));
+
+/** The denominations a line of points ever held any of, highest first. */
+export const denominationsCounted = (
+  points: CountPoint[],
   denoms: Denomination[],
-): ChartPoint[] {
-  if (series === "safes") {
-    return history.safes.map(({ timestamp, cents }) => ({ timestamp, value: cents }));
+): Denomination[] =>
+  denoms.filter((d) => points.some((point) => (point.pieces[denomKey(d)] ?? 0) > 0));
+
+/** The value a line had at a moment: that of its last count at or before it, if any. */
+export function valueAt(points: ChartPoint[], timestamp: number): Cents | undefined {
+  let value: Cents | undefined;
+  for (const point of points) {
+    if (point.timestamp > timestamp) break;
+    value = point.value;
   }
-  const plotted = series === "tills" ? denoms : denoms.filter((d) => denomKey(d) === series);
-  return history.tills.map(({ timestamp, pieces }) => ({
-    timestamp,
-    value: plotted.reduce((sum, d) => sum + (pieces[denomKey(d)] ?? 0) * d.cents, 0),
-  }));
+  return value;
 }
 
 /**

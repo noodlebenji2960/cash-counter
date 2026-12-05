@@ -72,7 +72,7 @@ export default function App() {
             <ItemList screen={route.screen} config={config} cashup={cashup} />
           )}
           {route.view === "detail" && <DetailScreen screen={route.screen} id={route.id} />}
-          {route.view === "history" && <HistoryScreen series={route.series} />}
+          {route.view === "history" && <HistoryScreen series={route.series} id={route.id} />}
         </div>
       </main>
 

@@ -1,6 +1,6 @@
 /* The data is the only loud thing: a thin line, a light fill, hairlines one step off the surface. */
 
-.chart {
+.chart__wrap {
   position: relative;
 }
 
@@ -32,7 +32,7 @@
 /* The line draws itself from the first count to the latest. */
 .chart__line {
   fill: none;
-  stroke: var(--series-1);
+  stroke: var(--series, var(--series-1));
   stroke-width: 2;
   stroke-linejoin: miter;
   stroke-dasharray: 1;
@@ -41,14 +41,14 @@
 
 /* The fill follows the line in. */
 .chart__area {
-  fill: var(--series-1);
+  fill: var(--series, var(--series-1));
   opacity: 0.12;
   animation: chart-area var(--dur-slow) var(--ease-out) var(--dur-slow) backwards;
 }
 
 /* Square markers, each ringed in the surface colour so it stays readable on the line. */
 .chart__dot {
-  fill: var(--series-1);
+  fill: var(--series, var(--series-1));
   stroke: var(--surface);
   stroke-width: 2;
   transform-box: fill-box;
@@ -105,9 +105,10 @@
 .chart__tooltip {
   position: absolute;
   top: 0;
+  z-index: 1;
   display: grid;
   width: max-content;
-  max-width: 152px;
+  max-width: 180px;
   padding: var(--space-1) var(--space-2);
   background: var(--text);
   color: var(--bg);
@@ -122,4 +123,130 @@
 
 .chart__tooltip strong {
   font-size: var(--text-sm);
+}
+
+/* One reading per line in the tooltip: its colour, its name, its amount. */
+.chart__reading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: left;
+}
+
+.chart__reading strong {
+  grid-column: 3;
+}
+
+.chart__swatch {
+  width: 10px;
+  height: 10px;
+  background: var(--series, var(--series-1));
+}
+
+.chart__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The legend: one line per series, its colour, its name and where it ended. */
+.chart__legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-3) 0 0;
+  padding: 0 var(--space-1);
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.chart__legend li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/*
+ * The colour of each line. A till or a safe takes the colour of its place in the list; a
+ * denomination wears its own (the note's colour, or the colour of the coin's bank roll), the
+ * same on every chart. Each is a shade darker on a light page and lighter on a dark one, so
+ * the lines stand out from the panel in both.
+ */
+.series--item-0 {
+  --series: light-dark(#0050ef, #5b93ff);
+}
+.series--item-1 {
+  --series: light-dark(#c55200, #ff8a3d);
+}
+.series--item-2 {
+  --series: light-dark(#008a00, #3cc23c);
+}
+.series--item-3 {
+  --series: light-dark(#c2006a, #ff5ab4);
+}
+.series--item-4 {
+  --series: light-dark(#00807e, #2fd0cd);
+}
+.series--item-5 {
+  --series: light-dark(#a20025, #ff5470);
+}
+.series--item-6 {
+  --series: light-dark(#7a00cc, #b866ff);
+}
+.series--item-7 {
+  --series: light-dark(#5c7a1f, #a3c45a);
+}
+.series--item-8 {
+  --series: light-dark(#4f5f70, #9fb0c2);
+}
+.series--item-9 {
+  --series: light-dark(#7a5225, #c99a63);
+}
+
+.series--c20000 {
+  --series: light-dark(#a87b00, #e0b43c);
+}
+.series--c10000 {
+  --series: light-dark(#2e7d32, #6cc070);
+}
+.series--c5000 {
+  --series: light-dark(#c55a00, #f39a45);
+}
+.series--c2000 {
+  --series: light-dark(#1f5fbf, #6fa3ef);
+}
+.series--c1000 {
+  --series: light-dark(#b3261e, #f07068);
+}
+.series--c500 {
+  --series: light-dark(#5f6b6c, #a9b5b6);
+}
+.series--c200 {
+  --series: light-dark(#6f3fbf, #b08cf0);
+}
+.series--c100 {
+  --series: light-dark(#a37f00, #e8c032);
+}
+.series--c50 {
+  --series: light-dark(#1e7f3e, #5cc47f);
+}
+.series--c20 {
+  --series: light-dark(#c06010, #f5a050);
+}
+.series--c10 {
+  --series: light-dark(#1f63c4, #6fa8f2);
+}
+.series--c5 {
+  --series: light-dark(#c2457f, #f28cbd);
+}
+.series--c2 {
+  --series: light-dark(#5f6670, #b0b7c0);
+}
+.series--c1 {
+  --series: light-dark(#9a5a2c, #d99566);
+}
+.series--others {
+  --series: light-dark(#4f5f70, #9fb0c2);
 }

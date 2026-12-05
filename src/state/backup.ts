@@ -16,6 +16,7 @@ import {
   reloadStores,
   settingsStore,
 } from "./stores";
+import { fromV2 } from "./migrate";
 import { SCHEMA, storageKey } from "./storageKeys";
 
 const APP = "cash-counter";
@@ -89,9 +90,11 @@ export function readBackup(text: string): BackupReading {
     return { ok: false, reason: "unreadable" };
   }
   if (raw.schema > SCHEMA) return { ok: false, reason: "newer" };
-  if (raw.schema !== SCHEMA || !isRecord(raw.config) || !isRecord(raw.cashup)) {
+  if (raw.schema < 2 || !isRecord(raw.config) || !isRecord(raw.cashup)) {
     return { ok: false, reason: "unreadable" };
   }
+  // A file from version 2 (the first that could make one) is read as that version's storage.
+  const stored = raw.schema === 2 ? fromV2(raw) : raw;
 
   const savedAt = typeof raw.savedAt === "string" ? Date.parse(raw.savedAt) : Number.NaN;
   const {
@@ -103,7 +106,7 @@ export function readBackup(text: string): BackupReading {
     ok: true,
     config: parseConfig(raw.config),
     cashup: parseCashup(raw.cashup),
-    history: parseHistory(raw.history),
+    history: parseHistory(stored.history),
     settings,
     savedAt: Number.isFinite(savedAt) ? savedAt : undefined,
   };

@@ -101,7 +101,7 @@ describe("restoring a backup", () => {
     expect(reading.config.tills).toEqual([{ id: "a", name: "Only" }]);
     expect(reading.config.safes).toHaveLength(1); // there is always one
     expect(reading.cashup.tills.a?.rows["5000"]).toEqual({ qty: 0 });
-    expect(reading.history).toEqual({ tills: [], safes: [] });
+    expect(reading.history).toEqual({ tills: {}, safes: {} });
     expect(reading.savedAt).toBeUndefined();
   });
 
@@ -114,6 +114,24 @@ describe("restoring a backup", () => {
     ["an older shape nobody could have saved", JSON.stringify({ app: "cash-counter", schema: 1 })],
   ])("refuses %s", (_what, text) => {
     expect(readBackup(text)).toEqual({ ok: false, reason: "unreadable" });
+  });
+
+  it("reads a backup saved by the previous version, without its history", () => {
+    const reading = good(
+      readBackup(
+        JSON.stringify({
+          app: "cash-counter",
+          schema: 2,
+          config: { tills: [{ id: "a", name: "Front" }], safes: [{ id: "s", name: "Back" }] },
+          cashup: { tills: { a: { rows: { "5000": { qty: 3 } } } } },
+          // all the tills added together, which cannot be taken apart
+          history: { tills: [{ timestamp: 1, pieces: { "5000": 3 } }], safes: [] },
+        }),
+      ),
+    );
+    expect(reading.config.tills).toEqual([{ id: "a", name: "Front" }]);
+    expect(reading.cashup.tills.a?.rows["5000"]).toEqual({ qty: 3 });
+    expect(reading.history).toEqual({ tills: {}, safes: {} });
   });
 
   it("says so when the backup comes from a newer version of the app", () => {
@@ -133,7 +151,7 @@ describe("deleting everything", () => {
       "Till 3",
     ]);
     expect(cashupStore.get()).toEqual({ tills: {}, safes: {}, floats: {} });
-    expect(historyStore.get()).toEqual({ tills: [], safes: [] });
+    expect(historyStore.get()).toEqual({ tills: {}, safes: {} });
     expect(settingsStore.get()).toMatchObject({ theme: "dark", analytics: true });
     expect(localStorage.getItem(storageKey("cashup"))).toBeNull();
   });

@@ -20,8 +20,9 @@ amount to bank. A web app that installs on a phone and works without a connectio
   float is.
 - **Safes.** Count coins in bank rolls and loose, notes loose, and add other items by name
   and value.
-- **History.** A chart and table of what the tills held from count to count, and the same
-  for the safes. A point is added when something is counted, never when it is cleared.
+- **History.** A chart and table with a line for each till (or each safe) from count to count,
+  and, for any one of them, its coins and notes with a line for each denomination (and a
+  safe's other items). A point is added when something is counted, never when it is cleared.
 - **Your setup.** Add, rename and remove tills and safes, and set each till's float; choose
   English or Spanish, a light or dark appearance, and an accent colour.
 - **Private, and yours to keep.** Everything you count stays in the browser's storage. There

@@ -88,7 +88,8 @@ describe("counting a till", () => {
     // 154 to bank: three 50s, no 20 fits, two 2-euro coins
     const bank = await openBreakdown(user, /Bank breakdown/);
     expect(within(bank).getByRole("row", { name: /€50 × 3 €150.00/ })).toBeInTheDocument();
-    expect(within(bank).getByRole("row", { name: /Total €154.00/ })).toBeInTheDocument();
+    // What it all comes to is on the button that opened it, not repeated in it.
+    expect(screen.getByRole("button", { name: /Bank breakdown/ })).toHaveTextContent("€154.00");
 
     expect(cashupStore.get().tills["till-1"]?.rows["200"]).toEqual({ qty: 12 });
   });
@@ -356,7 +357,7 @@ describe("counting a till", () => {
     expect(field("€50 quantity")).toHaveValue("");
     expect(screen.getByTestId("total-cash")).toHaveTextContent("€0.00");
     // The count that was just cleared stays in the history.
-    expect(historyStore.get().tills.map((point) => point.pieces["5000"])).toEqual([3]);
+    expect(historyStore.get().tills["till-1"]?.map((point) => point.pieces["5000"])).toEqual([3]);
   });
 
   it("goes back to the list", async () => {
@@ -693,7 +694,7 @@ describe("settings", () => {
       await user.click(within(question).getByRole("button", { name: "Delete all data" }));
 
       expect(cashupStore.get()).toEqual({ tills: {}, safes: {}, floats: {} });
-      expect(historyStore.get()).toEqual({ tills: [], safes: [] });
+      expect(historyStore.get()).toEqual({ tills: {}, safes: {} });
       expect(screen.getByRole("link", { name: /Till 1/ })).toHaveTextContent("€0.00");
     });
 
@@ -729,14 +730,18 @@ describe("settings", () => {
 describe("history", () => {
   const day = 24 * 60 * 60 * 1000;
   const at = new Date(2026, 11, 5, 23, 0).getTime();
+  /** A count holding these pieces. */
+  const count = (timestamp: number, pieces: Record<string, number>, others = 0) => ({
+    timestamp,
+    pieces,
+    others,
+  });
 
   it("says so when nothing has been counted yet", async () => {
     const user = await open("Till 1");
     await user.click(screen.getByRole("button", { name: "More options" }));
     await user.click(screen.getByRole("button", { name: "View history" }));
-    expect(screen.getByText("No historical data available")).toBeInTheDocument();
-    // Nothing to choose between yet either.
-    expect(screen.queryByRole("combobox", { name: "Show" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("No historical data available").length).toBeGreaterThan(0);
   });
 
   it("is one tap away from the lists, and leads back to them", async () => {
@@ -749,77 +754,131 @@ describe("history", () => {
     expect(document.title).toBe("History · Cash Counter");
     expect(screen.getByRole("slider")).toHaveAttribute(
       "aria-valuetext",
-      expect.stringContaining("€150.00"),
+      expect.stringContaining("Till 1 €150.00"),
     );
 
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(await screen.findByRole("link", { name: /Till 1/ })).toBeInTheDocument();
   });
 
-  it("plots the counts and reads them out point by point", async () => {
+  it("draws a line for each till, named in a legend, and reads them all point by point", async () => {
     historyStore.set({
-      tills: [
-        { timestamp: at - 2 * day, pieces: { "5000": 12 } },
-        { timestamp: at - day, pieces: { "5000": 13 } },
-        { timestamp: at, pieces: { "5000": 14 } },
-      ],
-      safes: [],
+      tills: {
+        "till-1": [
+          count(at - 2 * day, { "5000": 12 }),
+          count(at - day, { "5000": 13 }),
+          count(at, { "5000": 14 }),
+        ],
+        "till-2": [count(at - day, { "2000": 5 })],
+      },
+      safes: {},
     });
 
     window.history.replaceState(null, "", "#/history");
     const user = userEvent.setup();
     render(<App />);
 
-    expect(screen.getByText("Total cash in all tills")).toBeInTheDocument();
+    expect(screen.getByRole("figure")).toHaveTextContent("Total cash in each till");
+    const legend = within(screen.getByRole("figure")).getByRole("list");
+    expect(
+      within(legend)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Till 1€700.00", "Till 2€100.00"]);
+
     const chart = screen.getByRole("slider");
     expect(chart).toHaveAttribute("aria-valuemax", "3");
-    expect(chart).toHaveAttribute("aria-valuetext", expect.stringContaining("€700.00"));
+    expect(chart).toHaveAttribute("aria-valuetext", expect.stringContaining("Till 1 €700.00"));
 
     chart.focus();
     await user.keyboard("{ArrowLeft}");
-    expect(chart).toHaveAttribute("aria-valuetext", expect.stringContaining("€650.00"));
+    expect(chart).toHaveAttribute(
+      "aria-valuetext",
+      expect.stringContaining("Till 1 €650.00; Till 2 €100.00"),
+    );
     await user.keyboard("{Home}");
-    expect(chart).toHaveAttribute("aria-valuetext", expect.stringContaining("€600.00"));
+    // Till 2 had not been counted yet then.
+    expect(chart.getAttribute("aria-valuetext")).not.toContain("Till 2");
 
-    // The same numbers as a table, newest first.
+    // The same numbers as a table, newest first, a column for each till.
     await user.click(screen.getByRole("button", { name: "Show table" }));
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     expect(rows).toHaveLength(4);
-    expect(rows[1]).toHaveTextContent("€700.00");
-
-    // One denomination instead of the total.
-    await user.selectOptions(screen.getByRole("combobox", { name: "Show" }), "€20");
-    expect(screen.getByRole("figure")).toHaveTextContent("€20 in all tills");
-    expect(screen.getByRole("slider")).toHaveAttribute(
-      "aria-valuetext",
-      expect.stringContaining("€0.00"),
-    );
+    expect(rows[0]).toHaveTextContent("DateTill 1Till 2");
+    expect(rows[1]).toHaveTextContent("€700.00–");
+    expect(rows[2]).toHaveTextContent("€650.00€100.00");
   });
 
-  it("opens on the safes when it is reached from one, and can switch to the tills", async () => {
+  it("shows one till's coins and notes with a line for each denomination", async () => {
     historyStore.set({
-      tills: [{ timestamp: at, pieces: { "5000": 14 } }],
-      safes: [
-        { timestamp: at - day, cents: 120000 },
-        { timestamp: at, cents: 125050 },
-      ],
+      tills: {
+        "till-1": [
+          count(at - day, { "5000": 2, "2000": 1, "200": 10, "1": 0 }),
+          count(at, { "5000": 3, "2000": 0, "200": 12, "100": 4 }),
+        ],
+      },
+      safes: {},
+    });
+    window.history.replaceState(null, "", "#/history/tills/till-1");
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByRole("combobox", { name: "Show" })).toHaveValue("tills:till-1");
+    const coins = screen.getByRole("tabpanel", { name: "Coins" });
+    expect(within(coins).getByRole("figure")).toHaveTextContent("Coins in Till 1");
+    // Only the coins it ever held: €2 and €1.
+    expect(
+      within(within(coins).getByRole("list"))
+        .getAllByRole("listitem")
+        .map((i) => i.textContent),
+    ).toEqual(["€2€24.00", "€1€4.00"]);
+
+    const notes = screen.getByRole("tabpanel", { name: "Notes" });
+    expect(
+      within(within(notes).getByRole("list"))
+        .getAllByRole("listitem")
+        .map((i) => i.textContent),
+    ).toEqual(["€50€150.00", "€20€0.00"]);
+
+    // Back to the line for each till.
+    await user.selectOptions(screen.getByRole("combobox", { name: "Show" }), "All tills");
+    expect(screen.getByRole("figure")).toHaveTextContent("Total cash in each till");
+  });
+
+  it("opens on a safe when it is reached from one, with its other items as a line too", async () => {
+    historyStore.set({
+      tills: { "till-1": [count(at, { "5000": 14 })] },
+      safes: {
+        "safe-1": [count(at - day, { "200": 50 }, 0), count(at, { "200": 50, "5000": 1 }, 1250)],
+      },
     });
     const user = await open("Safe 1", "Safes");
     await user.click(screen.getByRole("button", { name: "More options" }));
     await user.click(screen.getByRole("button", { name: "View history" }));
 
-    expect(screen.getByRole("figure")).toHaveTextContent("Total in all safes");
-    expect(screen.getByRole("slider")).toHaveAttribute(
+    expect(screen.getByRole("combobox", { name: "Show" })).toHaveValue("safes:safe-1");
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Coins",
+      "Notes",
+      "Other",
+    ]);
+    const other = screen.getByRole("tabpanel", { name: "Other" });
+    expect(within(other).getByRole("figure")).toHaveTextContent("Other items in Safe 1");
+    expect(within(other).getByRole("slider")).toHaveAttribute(
       "aria-valuetext",
-      expect.stringContaining("€1,250.50"),
+      expect.stringContaining("€12.50"),
     );
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Show" }), "All tills");
-    expect(screen.getByRole("figure")).toHaveTextContent("Total cash in all tills");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Show" }), "All safes");
+    expect(screen.getByRole("figure")).toHaveTextContent("Total in each safe");
+    expect(screen.getByRole("slider")).toHaveAttribute(
+      "aria-valuetext",
+      expect.stringContaining("Safe 1 €162.50"),
+    );
   });
 
-  it("says so for the safes alone when only tills have been counted", async () => {
-    historyStore.set({ tills: [{ timestamp: at, pieces: { "5000": 14 } }], safes: [] });
+  it("says so for the safes alone when only tills have been counted", () => {
+    historyStore.set({ tills: { "till-1": [count(at, { "5000": 14 })] }, safes: {} });
     window.history.replaceState(null, "", "#/history/safes");
     render(<App />);
 

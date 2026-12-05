@@ -20,7 +20,8 @@ async function expectNoSidewaysScroll(page: Page, what: string) {
           [
             document.documentElement,
             ...document.querySelectorAll(
-              ".app, dialog[open] .dialog__body, .history__table, .dock__panel, .pivot__view",
+              // (The history's table is left out: a column for each line, it may scroll sideways.)
+              ".app, dialog[open] .dialog__body, .dock__panel, .pivot__view",
             ),
           ].map((box) => `${box.className || "page"}: ${box.scrollWidth - box.clientWidth}`),
         ),

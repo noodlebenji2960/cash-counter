@@ -33,24 +33,3 @@
 .pieces tbody tr + tr td {
   border-top: 1px solid var(--rule);
 }
-
-.pieces tfoot th,
-.pieces tfoot td {
-  padding-block: var(--space-3);
-  line-height: 1.4;
-}
-
-.pieces tfoot th:first-child {
-  padding-left: var(--space-4);
-  border-left: 0;
-}
-
-.pieces tfoot td {
-  font-size: var(--text-lg);
-  font-weight: var(--light);
-}
-
-/* The band is painted on each cell, so no seam shows between them. */
-.pieces tfoot .band > * {
-  background: var(--accent);
-}

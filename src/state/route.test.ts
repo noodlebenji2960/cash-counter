@@ -9,6 +9,8 @@ describe("parseRoute and routeHash", () => {
     ["#/safes/abc", { view: "detail", screen: "safes", id: "abc" }],
     ["#/history", { view: "history", series: "tills" }],
     ["#/history/safes", { view: "history", series: "safes" }],
+    ["#/history/tills/till-1", { view: "history", series: "tills", id: "till-1" }],
+    ["#/history/safes/safe-1", { view: "history", series: "safes", id: "safe-1" }],
   ];
 
   it.each(routes)("%s round-trips", (hash, route) => {
@@ -35,8 +37,16 @@ describe("parseRoute and routeHash", () => {
   it("still opens the addresses the first version used", () => {
     expect(parseRoute("#/safe")).toEqual({ view: "list", screen: "safes" });
     expect(parseRoute("#/safe/safe-1")).toEqual({ view: "detail", screen: "safes", id: "safe-1" });
-    expect(parseRoute("#/tills/till-1/history")).toEqual({ view: "history", series: "tills" });
-    expect(parseRoute("#/safe/safe-1/history")).toEqual({ view: "history", series: "safes" });
+    expect(parseRoute("#/tills/till-1/history")).toEqual({
+      view: "history",
+      series: "tills",
+      id: "till-1",
+    });
+    expect(parseRoute("#/safe/safe-1/history")).toEqual({
+      view: "history",
+      series: "safes",
+      id: "safe-1",
+    });
   });
 });
 

@@ -133,7 +133,7 @@ export function DetailScreen({ screen, id }: Props) {
         onClose={() => setOptionsOpen(false)}
         onViewHistory={() => {
           setOptionsOpen(false);
-          navigate({ view: "history", series: screen });
+          navigate({ view: "history", series: screen, id });
         }}
       />
     </>

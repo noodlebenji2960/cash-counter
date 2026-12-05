@@ -29,7 +29,7 @@ test.describe("counting a till", () => {
       // 157.50 to bank with a float of 100
       const bank = await openBreakdown(page, "Bank breakdown");
       await expect(bank.getByRole("row", { name: /€50 × 3 €150.00/ })).toBeVisible();
-      await expect(bank.getByRole("row", { name: /Total €157.50/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Bank breakdown/ })).toContainText("€157.50");
       await expect(page.getByText(/cannot make a float/)).toBeHidden();
 
       // The list shows it…

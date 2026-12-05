@@ -1,10 +1,10 @@
 /** Every change the user can make. Counting also writes the history. */
 
 import { track } from "../analytics/analytics";
-import { denominations } from "../domain/currency";
-import { recordPoint, sameCents, samePieces } from "../domain/history";
-import type { Cents, Pieces } from "../domain/money";
-import { safeTotals, type OtherItem, type SafeRow } from "../domain/safe";
+import { denomKey, denominations } from "../domain/currency";
+import { isEmptyPoint, recordPoint, type CountPoint } from "../domain/history";
+import type { Cents } from "../domain/money";
+import { safePieces, type OtherItem, type SafeRow } from "../domain/safe";
 import { tillPieces, type TillRow } from "../domain/till";
 import type { Cashup, SafeCount, Settings } from "../domain/types";
 import i18n, { isLanguage } from "../i18n";
@@ -16,39 +16,45 @@ export const generateId = (): string =>
 const emptySafe = (): SafeCount => ({ rows: {}, others: [], lastUpdated: 0 });
 
 // ── History ───────────────────────────────────────────────────────────────────
-// Written when something is counted, and only then: clearing or removing a till, or changing
-// its float, leaves the record of earlier counts alone.
+// Written when something is counted, and only then: clearing a till or changing its float
+// leaves the record of earlier counts alone.
 
-function recordTills(): void {
-  const { tills } = cashupStore.get();
-  const pieces: Pieces = {};
-  for (const { id } of configStore.get().tills) {
-    for (const [key, qty] of Object.entries(tillPieces(tills[id]?.rows, denominations))) {
-      pieces[key] = (pieces[key] ?? 0) + qty;
-    }
-  }
-  const counted = Object.values(pieces).some((qty) => qty > 0);
+function record(kind: "tills" | "safes", id: string, point: CountPoint): void {
   historyStore.set((history) => {
-    // Typing a zero into tills that were never counted is not a count.
-    if (history.tills.length === 0 && !counted) return history;
-    const points = recordPoint(history.tills, { timestamp: Date.now(), pieces }, samePieces);
-    return points === history.tills ? history : { ...history, tills: points };
+    const points = history[kind][id] ?? [];
+    // Typing a zero into a till that was never counted is not a count.
+    if (points.length === 0 && isEmptyPoint(point)) return history;
+    const next = recordPoint(points, point);
+    return next === points ? history : { ...history, [kind]: { ...history[kind], [id]: next } };
   });
 }
 
-function recordSafes(): void {
-  const { safes } = cashupStore.get();
-  const cents = configStore
-    .get()
-    .safes.reduce(
-      (sum, { id }) =>
-        sum + safeTotals(safes[id]?.rows, safes[id]?.others, denominations).grandTotal,
-      0,
-    );
+function recordTill(tillId: string): void {
+  const rows = cashupStore.get().tills[tillId]?.rows;
+  record("tills", tillId, {
+    timestamp: Date.now(),
+    pieces: tillPieces(rows, denominations),
+    others: 0,
+  });
+}
+
+function recordSafe(safeId: string): void {
+  const safe = cashupStore.get().safes[safeId];
+  record("safes", safeId, {
+    timestamp: Date.now(),
+    pieces: Object.fromEntries(
+      denominations.map((d) => [denomKey(d), safePieces(d, safe?.rows[denomKey(d)])]),
+    ),
+    others: (safe?.others ?? []).reduce((sum, item) => sum + item.cents, 0),
+  });
+}
+
+/** A till or safe that is removed takes its history with it: nothing could name it any more. */
+function forget(kind: "tills" | "safes", id: string): void {
   historyStore.set((history) => {
-    if (history.safes.length === 0 && cents === 0) return history;
-    const points = recordPoint(history.safes, { timestamp: Date.now(), cents }, sameCents);
-    return points === history.safes ? history : { ...history, safes: points };
+    if (!(id in history[kind])) return history;
+    const { [id]: _gone, ...rest } = history[kind];
+    return { ...history, [kind]: rest };
   });
 }
 
@@ -62,7 +68,7 @@ export function setTillRow(tillId: string, key: string, row: TillRow): void {
       [tillId]: { rows: { ...prev.tills[tillId]?.rows, [key]: row }, lastUpdated: Date.now() },
     },
   }));
-  recordTills();
+  recordTill(tillId);
 }
 
 function updateSafe(safeId: string, update: (safe: SafeCount) => Partial<SafeCount>): void {
@@ -73,7 +79,7 @@ function updateSafe(safeId: string, update: (safe: SafeCount) => Partial<SafeCou
       safes: { ...prev.safes, [safeId]: { ...safe, ...update(safe), lastUpdated: Date.now() } },
     };
   });
-  recordSafes();
+  recordSafe(safeId);
 }
 
 export function setSafeRow(safeId: string, key: string, row: SafeRow): void {
@@ -164,6 +170,7 @@ export function removeTill(tillId: string): void {
     const { [tillId]: _float, ...floats } = prev.floats;
     return { ...prev, tills, floats };
   });
+  forget("tills", tillId);
 }
 
 /** Removes a safe and its count. The last safe stays: the app needs one. */
@@ -178,6 +185,7 @@ export function removeSafe(safeId: string): void {
     const { [safeId]: _safe, ...safes } = prev.safes;
     return { ...prev, safes };
   });
+  forget("safes", safeId);
 }
 
 // ── Settings ──────────────────────────────────────────────────────────────────

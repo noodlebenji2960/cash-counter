@@ -61,13 +61,7 @@ export function TillCounter({ rows, float, showWeight, autoScroll, onRowChange }
           label: t("float"),
           title: t("floatBreakdown"),
           amount: split.floatTotal,
-          content: (
-            <PiecesTable
-              caption={t("floatBreakdown")}
-              pieces={split.float}
-              total={split.floatTotal}
-            />
-          ),
+          content: <PiecesTable caption={t("floatBreakdown")} pieces={split.float} />,
         },
         { id: "total", label: t("totalCash"), amount: total, main: true, testId: "total-cash" },
         {
@@ -76,9 +70,7 @@ export function TillCounter({ rows, float, showWeight, autoScroll, onRowChange }
           title: t("bankBreakdown"),
           amount: split.bankTotal,
           testId: "to-bank",
-          content: (
-            <PiecesTable caption={t("bankBreakdown")} pieces={split.bank} total={split.bankTotal} />
-          ),
+          content: <PiecesTable caption={t("bankBreakdown")} pieces={split.bank} />,
         },
       ]}
     />

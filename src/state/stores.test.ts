@@ -36,7 +36,9 @@ const stored = (name: "config" | "cashup" | "history" | "settings"): unknown =>
   JSON.parse(localStorage.getItem(storageKey(name)) ?? "null");
 
 /** What the history says all the tills held at each count, in cents of 50-euro notes only. */
-const tillPoints = () => historyStore.get().tills.map((point) => point.pieces["5000"]);
+/** What till-1's line says it held at each count, in 50-euro notes. */
+const tillPoints = (id = "till-1") =>
+  (historyStore.get().tills[id] ?? []).map((point) => point.pieces["5000"]);
 
 describe("createPersistentStore", () => {
   const counter = () =>
@@ -158,19 +160,29 @@ describe("parsers", () => {
 
   it("sorts each line of the history by time and drops points without one", () => {
     const history = parseHistory({
-      tills: [{ timestamp: 20, pieces: { "5000": 1, "100": "x" } }, { nope: true }, "x"],
-      safes: [
-        { timestamp: 30, cents: 500 },
-        { timestamp: 10, cents: 100 },
-      ],
+      tills: {
+        "till-1": [{ timestamp: 20, pieces: { "5000": 1, "100": "x" } }, { nope: true }, "x"],
+        broken: "x",
+      },
+      safes: {
+        "safe-1": [
+          { timestamp: 30, pieces: {}, others: 500 },
+          { timestamp: 10, pieces: { "200": 3 }, others: -1 },
+        ],
+      },
     });
-    expect(history.tills).toEqual([{ timestamp: 20, pieces: { "5000": 1, "100": 0 } }]);
-    expect(history.safes.map((point) => point.timestamp)).toEqual([10, 30]);
+    expect(history.tills).toEqual({
+      "till-1": [{ timestamp: 20, pieces: { "5000": 1, "100": 0 }, others: 0 }],
+    });
+    expect(history.safes["safe-1"]).toEqual([
+      { timestamp: 10, pieces: { "200": 3 }, others: 0 },
+      { timestamp: 30, pieces: {}, others: 500 },
+    ]);
   });
 
   it("has no history for anything that is not one", () => {
-    expect(parseHistory([])).toEqual({ tills: [], safes: [] });
-    expect(parseHistory({ tills: "x" })).toEqual({ tills: [], safes: [] });
+    expect(parseHistory([])).toEqual({ tills: {}, safes: {} });
+    expect(parseHistory({ tills: "x" })).toEqual({ tills: {}, safes: {} });
   });
 
   it("falls back to default settings one by one", () => {
@@ -241,12 +253,14 @@ describe("counting actions", () => {
 });
 
 describe("the history of counts", () => {
-  it("keeps one point for a count, however many keys were pressed", () => {
+  it("keeps one point per till for a count, however many keys were pressed", () => {
     setTillRow("till-1", "5000", { qty: 1 });
     setTillRow("till-1", "5000", { qty: 12 });
     setTillRow("till-2", "5000", { qty: 3 });
 
-    expect(tillPoints()).toEqual([15]);
+    expect(tillPoints("till-1")).toEqual([12]);
+    expect(tillPoints("till-2")).toEqual([3]);
+    expect(tillPoints("till-3")).toEqual([]);
     expect(stored("history")).toEqual(historyStore.get());
   });
 
@@ -279,47 +293,56 @@ describe("the history of counts", () => {
     expect(tillPoints()).toEqual([3, 4]);
   });
 
-  it("is left alone by a float, a rename, or a till being removed", () => {
+  it("is left alone by a float or a rename", () => {
     setTillRow("till-2", "5000", { qty: 3 });
     const before = historyStore.get();
     setFloat("till-2", 15000);
     renameTill("till-2", "Bar");
-    removeTill("till-2");
     expect(historyStore.get()).toBe(before);
   });
 
-  it("does not count a zero typed into tills that were never counted", () => {
-    setTillRow("till-1", "5000", { qty: 0 });
-    expect(historyStore.get().tills).toEqual([]);
-  });
-
-  it("only counts tills that still exist", () => {
+  it("goes with a till that is removed, and with nothing else", () => {
     setTillRow("till-1", "5000", { qty: 1 });
     setTillRow("till-2", "5000", { qty: 5 });
     removeTill("till-2");
-    setTillRow("till-1", "5000", { qty: 2 });
-    expect(tillPoints()).toEqual([2]);
+    expect(historyStore.get().tills["till-2"]).toBeUndefined();
+    expect(tillPoints("till-1")).toEqual([1]);
   });
 
-  it("keeps a line for the safes, apart from the tills", () => {
-    setSafeRow("safe-1", "200", { rolls: 4, loose: 0 }); // 4 × 25 × 2.00
+  it("does not count a zero typed into a till that was never counted", () => {
+    setTillRow("till-1", "5000", { qty: 0 });
+    expect(historyStore.get().tills).toEqual({});
+  });
+
+  it("keeps a line for each safe, with its pieces and its other items", () => {
+    setSafeRow("safe-1", "200", { rolls: 4, loose: 1 }); // 4 × 25 + 1 two-euro coins
     setSafeOthers("safe-1", [{ id: "o1", name: "Vouchers", cents: 3550 }]);
     setTillRow("till-1", "5000", { qty: 1 });
 
-    expect(historyStore.get().safes.map((point) => point.cents)).toEqual([23550]);
+    const [point, ...more] = historyStore.get().safes["safe-1"] ?? [];
+    expect(more).toEqual([]);
+    expect(point?.pieces["200"]).toBe(101);
+    expect(point?.others).toBe(3550);
     expect(tillPoints()).toEqual([1]);
   });
 
-  it("keeps a safe's count when the safe is cleared", () => {
+  it("keeps a safe's count when the safe is cleared, and drops it when it is removed", () => {
     setSafeRow("safe-1", "200", { rolls: 4, loose: 0 });
     const before = historyStore.get();
     clearSafe("safe-1");
     expect(historyStore.get()).toBe(before);
+
+    addSafe();
+    const added = configStore.get().safes[1]!;
+    setSafeRow(added.id, "200", { rolls: 1, loose: 0 });
+    removeSafe(added.id);
+    expect(historyStore.get().safes[added.id]).toBeUndefined();
+    expect(historyStore.get().safes["safe-1"]).toHaveLength(1);
   });
 
   it("does not count a safe nothing was put in", () => {
     setSafeOthers("safe-1", [{ id: "o1", name: "A note to self", cents: 0 }]);
-    expect(historyStore.get().safes).toEqual([]);
+    expect(historyStore.get().safes).toEqual({});
   });
 });
 
