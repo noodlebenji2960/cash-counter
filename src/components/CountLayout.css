@@ -37,9 +37,12 @@
   flex-direction: column;
 }
 
+/* The rows run edge to edge across the screen, as the breakdowns do. */
 .count .pivot__strip {
   flex: 1;
   align-items: stretch;
+  margin-right: calc(max(var(--space-4), env(safe-area-inset-right)) * -1);
+  margin-left: calc(max(var(--space-4), env(safe-area-inset-left)) * -1);
 }
 
 /* Each view's rows sit in the middle of the space; when they are taller than it, they start

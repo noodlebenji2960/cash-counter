@@ -1,8 +1,10 @@
 /*
  * The rows of a count, the same on a till and in a safe: the note or coin, then its fields
- * and what they come to. Rows sit edge to edge with no gap between them; a coin's row wears
- * the colour of its bank roll (a bar down the left and a light wash), and the row being
- * typed in is washed more strongly.
+ * and what they come to. They look like the float and bank breakdowns: rows edge to edge
+ * across the screen, a hairline between them, a coin's row in the colour of its bank roll
+ * (a bar down the left and a wash), and the figures on the row itself rather than in boxes.
+ * A field shows its frame only while it is being typed in; the row being typed in is washed
+ * more strongly.
  */
 
 .rows {
@@ -16,7 +18,7 @@
   grid-template-columns: var(--columns);
   align-items: center;
   gap: 0 var(--space-2);
-  padding-right: var(--space-2);
+  padding: 0 var(--space-2);
   border-left: 6px solid var(--roll, transparent);
 }
 
@@ -35,19 +37,22 @@
 }
 
 .row {
-  background: color-mix(in oklab, var(--roll, transparent) 14%, transparent);
+  /* As tall as a breakdown's row, and every field fills its height: the whole row is the
+     place to tap. */
+  align-items: stretch;
+  min-height: 48px;
+  background: color-mix(in oklab, var(--roll, transparent) 14%, var(--surface));
   transition: background-color var(--dur-fast) var(--ease-out);
   /* Auto scroll stops the row just below the header that stays at the top. */
   scroll-margin-top: calc(var(--header, 0rem) + env(safe-area-inset-top, 0px) + var(--space-2));
 }
 
-/* No gap: each row's fields share their top edge with the fields above. */
 .row + .row {
-  margin-top: calc(var(--line) * -1);
+  border-top: 1px solid var(--rule);
 }
 
 .row:focus-within {
-  background: color-mix(in oklab, var(--roll, var(--accent)) 28%, transparent);
+  background: color-mix(in oklab, var(--roll, var(--accent)) 28%, var(--surface));
 }
 
 /* The field being typed in, or one that is wrong, draws its frame over its neighbours'. */
@@ -58,7 +63,21 @@
 }
 
 .row .input {
+  min-height: 0;
   padding: 0 var(--space-2);
+  border-color: transparent;
+  background: transparent;
+}
+
+.row .input:focus-visible {
+  background: var(--bg);
+}
+
+.row__picture,
+.row__equals,
+.row__amount,
+.row__note {
+  align-self: center;
 }
 
 .row__picture {
@@ -78,6 +97,7 @@
 /* A field with a note inside it on the left, such as how many coins make a roll. */
 .row__field {
   position: relative;
+  display: grid;
 }
 
 .row__field .input {
@@ -103,13 +123,4 @@
   color: var(--danger);
   font-size: var(--text-sm);
   animation: rise-in var(--dur) var(--ease-out);
-}
-
-/* A typed total is the figure that matters most in the row. */
-.row__total {
-  font-weight: var(--bold);
-}
-
-.row__total::placeholder {
-  font-weight: var(--regular);
 }
