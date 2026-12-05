@@ -1,21 +1,52 @@
 /* How tall the header that stays at the top and the dock at the bottom are. */
 :root {
   --header: 4.5rem;
-  --dock: 4.5rem;
+  /* The buttons at the foot of the screen, and those with the total's band over them. */
+  --dock-bar: 4.5rem;
+  --dock: 7.75rem;
 }
 
 /* While a count is on screen, the browser's own scrolling (to a field that takes focus, for
    one) stops clear of both, so they never cover the field being typed in. */
 :root:has(.count) {
   scroll-padding-top: calc(var(--header) + env(safe-area-inset-top, 0px));
-  scroll-padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: var(--dock);
+}
+
+/* The count takes all the height there is down to the dock, so the views in the middle fill
+   it: a swipe works anywhere between their names and the bottom of the screen. */
+.screen:has(> .count) {
+  display: flex;
+  flex-direction: column;
 }
 
 .count {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: var(--space-3);
-  padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom));
+  min-height: 0;
+  /* The page's own bottom padding is under the dock already. */
+  margin-bottom: calc(max(var(--space-5), env(safe-area-inset-bottom)) * -1);
+  padding-bottom: var(--dock);
+}
+
+.count > .pivot {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.count .pivot__strip {
+  flex: 1;
+  align-items: stretch;
+}
+
+/* Each view's rows sit at its foot, nearest the thumb. */
+.count .pivot__view {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
 
 /* ── The dock: breakdowns at the foot of the screen, like a phone's app bar ─── */
@@ -31,17 +62,42 @@
   align-items: center;
 }
 
-.dock__bar,
+.dock__foot,
 .dock__panel {
   width: 100%;
   /* As wide as the page's own column, padding included. */
   max-width: calc(1080px - 2 * var(--space-4));
 }
 
+/* What the whole count comes to, named after the till or safe, on the accent. */
+.dock__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+}
+
+.dock__total-label {
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: var(--strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock__total-amount {
+  flex: none;
+  font-size: var(--text-xl);
+  font-weight: var(--light);
+}
+
 .dock__bar {
   display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: var(--line);
-  border-top: 4px solid var(--accent);
   background: var(--rule);
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -51,32 +107,11 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 var(--space-1);
-  min-height: var(--dock);
+  min-height: var(--dock-bar);
   margin: 0;
   padding: var(--space-2) var(--space-3);
   background: var(--surface);
   color: var(--text);
-}
-
-.dock__item dd {
-  grid-column: 1;
-  margin: 0;
-}
-
-/* What the whole count comes to, in the middle on the accent. */
-.dock__main {
-  grid-template-columns: minmax(0, 1fr);
-  background: var(--accent);
-  color: var(--accent-ink);
-  text-align: center;
-}
-
-.dock__main .dock__label {
-  color: inherit;
-}
-
-.dock__main .dock__amount {
-  font-size: clamp(1.25rem, 6vw, var(--text-xl));
 }
 
 .dock__toggle {

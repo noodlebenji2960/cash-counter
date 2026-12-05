@@ -25,6 +25,8 @@ import { NumberField } from "./NumberField";
 import "./SafeCounter.css";
 
 type Props = {
+  /** The safe's name, beside its total. */
+  name: string;
   rows: SafeRows;
   others: OtherItem[];
   onRowChange: (key: string, row: SafeRow) => void;
@@ -38,7 +40,7 @@ const coins = denominations.filter((d) => d.kind === "coin");
 const countText = (count: number): string => (count > 0 ? String(count) : "");
 
 /** Counts a safe: coins in rolls and loose, notes loose, plus anything else worth money. */
-export function SafeCounter({ rows, others, onRowChange, onOthersChange }: Props) {
+export function SafeCounter({ name, rows, others, onRowChange, onOthersChange }: Props) {
   const { t } = useTranslation();
   const locale = useLocale();
   const totals = safeTotals(rows, others, denominations);
@@ -110,6 +112,7 @@ export function SafeCounter({ rows, others, onRowChange, onOthersChange }: Props
 
   return (
     <CountLayout
+      total={{ label: name, amount: totals.grandTotal, testId: "grand-total" }}
       viewsLabel={t("denomination")}
       views={[
         { id: "coins", label: t("viewCoins"), content: pieceRows(coins) },
@@ -176,13 +179,6 @@ export function SafeCounter({ rows, others, onRowChange, onOthersChange }: Props
               </div>
             </dl>
           ),
-        },
-        {
-          id: "total",
-          label: t("grandTotal"),
-          amount: totals.grandTotal,
-          main: true,
-          testId: "grand-total",
         },
       ]}
     />

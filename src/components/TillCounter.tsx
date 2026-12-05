@@ -13,6 +13,8 @@ import { PiecesTable } from "./PiecesTable";
 import "./TillCounter.css";
 
 type Props = {
+  /** The till's name, beside its total. */
+  name: string;
   rows: TillRows;
   /** What the till is meant to keep. */
   float: Cents;
@@ -25,7 +27,7 @@ const notes = denominations.filter((d) => d.kind === "note");
 const coins = denominations.filter((d) => d.kind === "coin");
 
 /** Counts one till and shows what stays as the float and what goes to the bank. */
-export function TillCounter({ rows, float, showWeight, autoScroll, onRowChange }: Props) {
+export function TillCounter({ name, rows, float, showWeight, autoScroll, onRowChange }: Props) {
   const { t } = useTranslation();
 
   const { total, split } = useMemo(() => {
@@ -50,6 +52,7 @@ export function TillCounter({ rows, float, showWeight, autoScroll, onRowChange }
   return (
     <CountLayout
       notice={<FloatNote total={total} float={float} split={split} />}
+      total={{ label: name, amount: total, testId: "total-cash" }}
       viewsLabel={t("denomination")}
       views={[
         { id: "coins", label: t("viewCoins"), content: grid(coins) },
@@ -63,7 +66,6 @@ export function TillCounter({ rows, float, showWeight, autoScroll, onRowChange }
           amount: split.floatTotal,
           content: <PiecesTable caption={t("floatBreakdown")} pieces={split.float} />,
         },
-        { id: "total", label: t("totalCash"), amount: total, main: true, testId: "total-cash" },
         {
           id: "bank",
           label: t("bank"),

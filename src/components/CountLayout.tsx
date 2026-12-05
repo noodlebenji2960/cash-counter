@@ -20,10 +20,8 @@ export type DockItem = {
   /** In full, for the breakdown it opens: "Float breakdown". */
   title?: string;
   amount?: Cents;
-  /** What it opens. Without it, the item is a figure to read rather than a button. */
-  content?: ReactNode;
-  /** The figure the whole count comes to: wider, and on the accent. */
-  main?: boolean;
+  /** What it opens. */
+  content: ReactNode;
   /** For tests, on its amount. */
   testId?: string;
 };
@@ -34,7 +32,9 @@ type Props = {
   /** What the views in the middle are, for screen readers. */
   viewsLabel: string;
   views: PivotView[];
-  /** Kept at the bottom of the screen: figures, and breakdowns that unfold upwards. */
+  /** What the whole count comes to, on a band of its own just above the dock. */
+  total: { label: string; amount: Cents; testId: string };
+  /** Kept at the bottom of the screen: breakdowns that unfold upwards. */
   dock: DockItem[];
 };
 
@@ -43,15 +43,15 @@ type Props = {
  * the notes and the coins are views side by side, and the totals and breakdowns wait at the
  * bottom of the screen, under the header that stays at the top.
  */
-export function CountLayout({ notice, viewsLabel, views, dock }: Props) {
+export function CountLayout({ notice, viewsLabel, views, total, dock }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   const id = useId();
-  const section = dock.find((candidate) => candidate.id === open && candidate.content);
+  const section = dock.find((candidate) => candidate.id === open);
   const rootRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
 
-  // An open breakdown fills the screen between the header at the top and the bar at the
-  // bottom. Where the header ends depends on how far the page has scrolled, so follow it.
+  // An open breakdown fills the screen between the header at the top and the total and the
+  // buttons at the bottom. Where the header ends depends on how far the page has scrolled, so follow it.
   const [span, setSpan] = useState({ top: 0, bottom: 0 });
   useLayoutEffect(() => {
     if (!open) return;
@@ -72,6 +72,23 @@ export function CountLayout({ notice, viewsLabel, views, dock }: Props) {
     };
   }, [open]);
 
+  // How tall the total and the buttons really are (fonts and languages differ): the count
+  // ends just above them, and the browser's own scrolling stops clear of them.
+  useLayoutEffect(() => {
+    const foot = barRef.current;
+    if (!foot) return;
+    const root = document.documentElement;
+    const update = () =>
+      root.style.setProperty("--dock", `${foot.getBoundingClientRect().height}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(foot);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--dock");
+    };
+  }, []);
+
   // Escape folds an open breakdown away, as it would close a sheet.
   useEffect(() => {
     if (!open) return;
@@ -81,8 +98,6 @@ export function CountLayout({ notice, viewsLabel, views, dock }: Props) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
-
-  const columns = dock.map((item) => (item.main ? "minmax(0, 1.3fr)" : "minmax(0, 1fr)"));
 
   return (
     // The fields of all the views form one set of columns: the keypad's "next" runs on from
@@ -107,9 +122,17 @@ export function CountLayout({ notice, viewsLabel, views, dock }: Props) {
             {section.content}
           </section>
         )}
-        <div className="dock__bar" ref={barRef} style={{ gridTemplateColumns: columns.join(" ") }}>
-          {dock.map((item) =>
-            item.content ? (
+        <div className="dock__foot" ref={barRef}>
+          <p className="dock__total band">
+            <span className="dock__total-label">{total.label}</span>
+            <Amount
+              className="dock__total-amount"
+              value={total.amount}
+              data-testid={total.testId}
+            />
+          </p>
+          <div className="dock__bar">
+            {dock.map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -127,19 +150,8 @@ export function CountLayout({ notice, viewsLabel, views, dock }: Props) {
                 )}
                 <ChevronUp className="dock__chevron" aria-hidden="true" />
               </button>
-            ) : (
-              <dl key={item.id} className={`dock__item ${item.main ? "dock__main band" : ""}`}>
-                <dt className="dock__label caps">{item.label}</dt>
-                <dd>
-                  <Amount
-                    className="dock__amount"
-                    value={item.amount ?? 0}
-                    data-testid={item.testId}
-                  />
-                </dd>
-              </dl>
-            ),
-          )}
+            ))}
+          </div>
         </div>
       </div>
     </div>

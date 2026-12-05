@@ -76,8 +76,9 @@ export default function App() {
         </div>
       </main>
 
-      {/* Beside the main content, not inside it: that is what makes it the page's footer. */}
-      <Credit />
+      {/* Beside the main content, not inside it: that is what makes it the page's footer.
+          A count's screen has its total and buttons at the foot instead, over where it would be. */}
+      {route.view !== "detail" && <Credit />}
 
       {route.view === "list" && (
         <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />

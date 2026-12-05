@@ -61,3 +61,9 @@
 .history__table td:last-child {
   text-align: right;
 }
+
+/* Where this history lives: on this device only. */
+.history__local {
+  margin-top: var(--space-5);
+  font-size: var(--text-sm);
+}

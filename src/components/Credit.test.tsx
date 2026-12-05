@@ -17,20 +17,23 @@ describe("Credit", () => {
     expect(link).toHaveAttribute("rel", "noreferrer");
   });
 
-  it("is the footer of every screen", () => {
+  it("is the footer of the lists and the history", () => {
     vi.stubEnv("VITE_AUTHOR_NAME", "Ada Lovelace");
     vi.stubEnv("VITE_AUTHOR_URL", "https://github.com/ada");
-    for (const address of [
-      "#/tills",
-      "#/tills/till-1",
-      "#/safe/safe-1",
-      "#/tills/till-1/history",
-    ]) {
+    for (const address of ["#/tills", "#/safes", "#/history", "#/history/tills/till-1"]) {
       window.history.replaceState(null, "", address);
       const { unmount } = render(<App />);
       expect(screen.getByRole("contentinfo"), address).toHaveTextContent("Made by Ada Lovelace");
       unmount();
     }
+  });
+
+  it("gives way on a count's screen to the total and buttons at its foot", () => {
+    vi.stubEnv("VITE_AUTHOR_NAME", "Ada Lovelace");
+    vi.stubEnv("VITE_AUTHOR_URL", "https://github.com/ada");
+    window.history.replaceState(null, "", "#/tills/till-1");
+    render(<App />);
+    expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
   });
 
   it("shows nothing in a build that knows no author", () => {

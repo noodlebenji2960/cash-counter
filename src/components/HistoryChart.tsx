@@ -35,6 +35,8 @@ type Props = {
   series: ChartSeries[];
   /** What is plotted, for screen readers ("Total cash in each till"). */
   label: string;
+  /** Name the lines under the chart even when there is only one. */
+  legend?: boolean;
 };
 
 /**
@@ -42,7 +44,7 @@ type Props = {
  * the nearest count on hover, touch or the arrow keys and reads every line at that moment.
  * With more than one line, a legend says which is which and where each one ended.
  */
-export function HistoryChart({ series, label }: Props) {
+export function HistoryChart({ series, label, legend = false }: Props) {
   const { t } = useTranslation();
   const locale = useLocale();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -314,7 +316,7 @@ export function HistoryChart({ series, label }: Props) {
       </div>
 
       {/* Which line is which, and where each one ended. */}
-      {!single && (
+      {(!single || legend) && (
         <ul className="chart__legend">
           {lines.map((line) => (
             <li key={line.key} className={`series--${line.colour}`}>

@@ -14,9 +14,9 @@ test(
   },
 );
 
-test("it is there on every screen", async ({ page }) => {
+test("it is there on the lists and the history, not under a count's buttons", async ({ page }) => {
   await openItem(page, "Till 1");
-  await expect(page.getByRole("contentinfo")).toContainText("Made by");
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
 
   await page.getByRole("button", { name: "More options" }).click();
   await page.getByRole("button", { name: "View history" }).click();

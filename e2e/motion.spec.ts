@@ -39,7 +39,7 @@ test.describe("pressing things", () => {
     expect(await userSelect(page.getByTestId("total-cash"))).not.toBe("none");
     expect(await userSelect(page.getByLabel("€50 quantity", { exact: true }))).not.toBe("none");
     expect(await userSelect(page.getByRole("heading", { name: "Till 1" }))).toBe("none");
-    expect(await userSelect(page.getByText("Total cash"))).toBe("none");
+    expect(await userSelect(page.locator(".dock__total-label"))).toBe("none");
     expect(await userSelect(page.getByRole("tab", { name: "Coins" }))).toBe("none");
   });
 });
@@ -110,13 +110,15 @@ test.describe("movement", () => {
     // It fills the screen from just under the header at the top down to the bar it came from,
     // once it has finished rising into place.
     await expect.poll(() => panel.evaluate((element) => element.getAnimations().length)).toBe(0);
-    const bar = (await toggle.boundingBox())!;
+    // From just under the header down to the total's band above the buttons.
     const box = (await panel.boundingBox())!;
-    const summary = (await page.locator(".screen-header").boundingBox())!;
-    expect(Math.abs(box.y - (summary.y + summary.height))).toBeLessThanOrEqual(1);
-    expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(Math.round(bar.y) + 1);
-    expect(Math.round(box.y + box.height)).toBeGreaterThanOrEqual(Math.round(bar.y) - 5);
-    expect(Math.round(bar.y + bar.height)).toBeGreaterThanOrEqual(page.viewportSize()!.height - 40);
+    const header = (await page.locator(".screen-header").boundingBox())!;
+    const foot = (await page.locator(".dock__foot").boundingBox())!;
+    expect(Math.abs(box.y - (header.y + header.height))).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.y + box.height - foot.y)).toBeLessThanOrEqual(1);
+    expect(Math.round(foot.y + foot.height)).toBeGreaterThanOrEqual(
+      page.viewportSize()!.height - 40,
+    );
     await toggle.click();
     await expect(panel).toHaveCount(0);
   });

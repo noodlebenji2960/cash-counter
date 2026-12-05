@@ -61,6 +61,7 @@ export function HistoryScreen({ series, id }: Props) {
       <HistoryFigure
         title={t(kind === "tills" ? "historyEachTill" : "historyEachSafe")}
         lines={lines}
+        legend
       />
     );
   } else {
@@ -145,6 +146,8 @@ export function HistoryScreen({ series, id }: Props) {
 
       {/* A new view for each choice, so its lines are drawn afresh. */}
       <div key={choice}>{content}</div>
+
+      <p className="history__local muted">{t("historyLocal")}</p>
     </>
   );
 }
@@ -155,7 +158,16 @@ const othersLines = (points: CountPoint[], label: string): ChartSeries[] =>
     : [];
 
 /** One chart with its title, and the same figures as a table on request. */
-function HistoryFigure({ title, lines }: { title: string; lines: ChartSeries[] }) {
+function HistoryFigure({
+  title,
+  lines,
+  legend = false,
+}: {
+  title: string;
+  lines: ChartSeries[];
+  /** Name the lines even when there is one: which till it is matters. */
+  legend?: boolean;
+}) {
   const { t } = useTranslation();
   const locale = useLocale();
   const [tableOpen, setTableOpen] = useState(false);
@@ -174,7 +186,7 @@ function HistoryFigure({ title, lines }: { title: string; lines: ChartSeries[] }
     <>
       <figure className="history__figure card">
         <figcaption>{title}</figcaption>
-        <HistoryChart series={shown} label={title} />
+        <HistoryChart series={shown} label={title} legend={legend} />
       </figure>
 
       <button

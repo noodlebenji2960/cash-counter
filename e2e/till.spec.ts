@@ -192,6 +192,26 @@ test.describe("counting a till", () => {
 });
 
 test.describe("the total while counting", () => {
+  test("is named after the till, on a band of its own above the buttons", async ({ page }) => {
+    await openItem(page, "Till 2");
+    await field(page, "€50 quantity").fill("2");
+    await expect(page.locator(".dock__total")).toHaveText(/^Till 2\s*€100\.00$/);
+    const band = (await page.locator(".dock__total").boundingBox())!;
+    const buttons = (await page.locator(".dock__bar").boundingBox())!;
+    expect(Math.round(band.y + band.height)).toBeLessThanOrEqual(Math.round(buttons.y) + 1);
+  });
+
+  test("the views fill the screen down to the bar, rows at their foot", async ({ page }) => {
+    await openItem(page, "Till 1");
+    const strip = (await page.locator(".pivot__strip").boundingBox())!;
+    const foot = (await page.locator(".dock__foot").boundingBox())!;
+    // A swipe works anywhere down to the total's band…
+    expect(strip.y + strip.height).toBeGreaterThanOrEqual(foot.y - 24);
+    // …and the last row sits at the bottom of it, nearest the thumb.
+    const lastRow = (await field(page, "€0.01 quantity").boundingBox())!;
+    expect(strip.y + strip.height - (lastRow.y + lastRow.height)).toBeLessThan(24);
+  });
+
   test("stays in view however far down the rows are", async ({ page }) => {
     await openItem(page, "Till 1");
     await field(page, "€50 quantity").fill("3");
@@ -213,7 +233,7 @@ test.describe("the total while counting", () => {
     await page.getByRole("tab", { name: "Coins" }).click();
 
     const summary = page.locator(".screen-header");
-    const dock = page.locator(".dock__bar");
+    const dock = page.locator(".dock__foot");
     for (const label of ["€0.01 quantity", "€2 quantity", "€0.05 total"]) {
       const input = field(page, label);
       await press(input, isMobile);

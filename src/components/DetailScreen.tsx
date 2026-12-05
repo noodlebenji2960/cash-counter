@@ -97,6 +97,7 @@ export function DetailScreen({ screen, id }: Props) {
 
       {isTill ? (
         <TillCounter
+          name={item.name}
           rows={cashup.tills[id]?.rows ?? {}}
           float={float}
           showWeight={settings.showWeight}
@@ -105,6 +106,7 @@ export function DetailScreen({ screen, id }: Props) {
         />
       ) : (
         <SafeCounter
+          name={item.name}
           rows={cashup.safes[id]?.rows ?? {}}
           others={cashup.safes[id]?.others ?? []}
           onRowChange={(key, row) => setSafeRow(id, key, row)}
