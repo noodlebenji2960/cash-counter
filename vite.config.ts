@@ -117,9 +117,10 @@ export default defineConfig({
         description:
           "Count tills and safes by denomination and split each till into float and banking.",
         display: "standalone",
-        // The accent colour: the app opens from a solid tile of it.
-        background_color: "#008a00",
-        theme_color: "#008a00",
+        // An installed app paints the phone's own bars (Android's navigation bar among them)
+        // in these: the dark grey of the bar at the foot of the count screens.
+        background_color: "#1f1f1f",
+        theme_color: "#1f1f1f",
         categories: ["finance", "productivity", "utilities"],
       },
       workbox: {

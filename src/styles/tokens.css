@@ -20,9 +20,6 @@
   --rule: light-dark(#d0d0d0, #3a3a3a); /* hairlines between rows */
   --control-border: light-dark(#6e6e6e, #a6a6a6); /* 3:1 or better on every surface */
   --control-faint: light-dark(#e4e4e4, #2a2a2a); /* a field at rest: only just visible */
-  /* Behind the pictures of notes and coins: nothing on a light page, a light square on a
-     dark one, where printed money would otherwise lose its paper. */
-  --picture-plate: light-dark(transparent, #e6e6e6);
 
   /* Ink */
   --text: light-dark(#000000, #ffffff);

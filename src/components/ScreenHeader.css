@@ -1,10 +1,18 @@
+/* Stays at the top while the screen scrolls under it, across the whole width. */
 .screen-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  margin-bottom: var(--space-4);
+  min-height: var(--header, auto);
+  margin: calc(max(var(--space-4), env(safe-area-inset-top)) * -1) calc(var(--space-4) * -1)
+    var(--space-3);
   /* The back button's own padding lines its arrow up with the page edge. */
-  margin-left: calc(var(--space-2) * -1);
+  padding: calc(max(var(--space-4), env(safe-area-inset-top)) + var(--space-1)) var(--space-2)
+    var(--space-2);
+  background: var(--bg);
 }
 
 .screen-header__title {

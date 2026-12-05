@@ -9,7 +9,6 @@ import { useLocale } from "../i18n/useLocale";
 import {
   clearSafe,
   clearTill,
-  setFloat,
   setSafeOthers,
   setSafeRow,
   setTillRow,
@@ -19,7 +18,6 @@ import { useStore } from "../state/persistentStore";
 import { goBack, navigate } from "../state/route";
 import { DEFAULT_FLOAT, cashupStore, configStore, settingsStore } from "../state/stores";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { FloatDialog } from "./FloatDialog";
 import { MoreIcon } from "./MoreIcon";
 import { OptionsDialog } from "./OptionsDialog";
 import { SafeCounter } from "./SafeCounter";
@@ -52,7 +50,6 @@ export function DetailScreen({ screen, id }: Props) {
   const settings = useStore(settingsStore);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [floatOpen, setFloatOpen] = useState(false);
 
   const isTill = screen === "tills";
   const item = config[screen].find((candidate) => candidate.id === id);
@@ -105,7 +102,6 @@ export function DetailScreen({ screen, id }: Props) {
           showWeight={settings.showWeight}
           autoScroll={settings.autoScroll}
           onRowChange={(key, row) => setTillRow(id, key, row)}
-          onEditFloat={() => setFloatOpen(true)}
         />
       ) : (
         <SafeCounter
@@ -128,16 +124,6 @@ export function DetailScreen({ screen, id }: Props) {
           setConfirmingClear(false);
         }}
       />
-
-      {isTill && (
-        <FloatDialog
-          open={floatOpen}
-          tillName={item.name}
-          float={float}
-          onChange={(cents) => setFloat(id, cents)}
-          onClose={() => setFloatOpen(false)}
-        />
-      )}
 
       <OptionsDialog
         open={optionsOpen}

@@ -1,4 +1,4 @@
-import { Pencil, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { splitFloat } from "../domain/breakdown";
@@ -7,7 +7,6 @@ import { formatMoney } from "../domain/format";
 import type { Cents } from "../domain/money";
 import { piecesTotal, tillPieces, type TillRow, type TillRows } from "../domain/till";
 import { useLocale } from "../i18n/useLocale";
-import { Amount } from "./Amount";
 import { CountLayout } from "./CountLayout";
 import { DenominationGrid } from "./DenominationGrid";
 import { PiecesTable } from "./PiecesTable";
@@ -20,24 +19,14 @@ type Props = {
   showWeight: boolean;
   autoScroll: boolean;
   onRowChange: (key: string, row: TillRow) => void;
-  /** The user wants to change the float. */
-  onEditFloat: () => void;
 };
 
 const notes = denominations.filter((d) => d.kind === "note");
 const coins = denominations.filter((d) => d.kind === "coin");
 
 /** Counts one till and shows what stays as the float and what goes to the bank. */
-export function TillCounter({
-  rows,
-  float,
-  showWeight,
-  autoScroll,
-  onRowChange,
-  onEditFloat,
-}: Props) {
+export function TillCounter({ rows, float, showWeight, autoScroll, onRowChange }: Props) {
   const { t } = useTranslation();
-  const locale = useLocale();
 
   const { total, split } = useMemo(() => {
     const pieces = tillPieces(rows, denominations);
@@ -60,34 +49,6 @@ export function TillCounter({
 
   return (
     <CountLayout
-      summary={
-        <>
-          <button
-            type="button"
-            className="count__figure count__edit"
-            aria-label={t("changeFloat", { amount: formatMoney(float, locale) })}
-            onClick={onEditFloat}
-          >
-            <span className="caps">{t("float")}</span>
-            <span className="count__amount">
-              {formatMoney(float, locale)}
-              <Pencil aria-hidden="true" />
-            </span>
-          </button>
-          <dl className="count__figure count__figure--main">
-            <dt className="caps">{t("totalCash")}</dt>
-            <dd>
-              <Amount value={total} data-testid="total-cash" />
-            </dd>
-          </dl>
-          <dl className="count__figure">
-            <dt className="caps">{t("bank")}</dt>
-            <dd>
-              <Amount value={split.bankTotal} data-testid="to-bank" />
-            </dd>
-          </dl>
-        </>
-      }
       notice={<FloatNote total={total} float={float} split={split} />}
       viewsLabel={t("denomination")}
       views={[
@@ -108,11 +69,13 @@ export function TillCounter({
             />
           ),
         },
+        { id: "total", label: t("totalCash"), amount: total, main: true, testId: "total-cash" },
         {
           id: "bank",
           label: t("bank"),
           title: t("bankBreakdown"),
           amount: split.bankTotal,
+          testId: "to-bank",
           content: (
             <PiecesTable caption={t("bankBreakdown")} pieces={split.bank} total={split.bankTotal} />
           ),

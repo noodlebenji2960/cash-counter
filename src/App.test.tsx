@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -24,13 +24,9 @@ async function openBreakdown(user: ReturnType<typeof userEvent.setup>, name: Reg
   return screen.getByRole("table");
 }
 
-/** Open the till's float from the top of its screen, and set it. */
-async function setFloatTo(user: ReturnType<typeof userEvent.setup>, text: string) {
-  await user.click(screen.getByRole("button", { name: /^Float .*: change$/ }));
-  const float = field("Float of Till 1 (€)");
-  await user.clear(float);
-  await user.type(float, text);
-  return float;
+/** Set a till's float the way it is done: in Settings, beside the till's name. */
+function setTillFloat(cents: number) {
+  act(() => setFloat("till-1", cents));
 }
 
 describe("list of tills", () => {
@@ -204,8 +200,7 @@ describe("counting a till", () => {
     await user.type(field("€50 quantity"), "3"); // 150: bank 50, float 100
     expect(screen.queryByText(/cannot make a float/)).not.toBeInTheDocument();
 
-    await setFloatTo(user, "75"); // not possible with 50s
-    await user.click(screen.getByRole("button", { name: "Done" }));
+    setTillFloat(7500); // not possible with 50s
     expect(
       screen.getByText(
         "These notes and coins cannot make a float of exactly €75.00. The nearest is €100.00, €25.00 over.",
@@ -214,11 +209,10 @@ describe("counting a till", () => {
     expect(cashupStore.get().floats["till-1"]).toBe(7500);
 
     // A float they can make ends the warning.
-    await setFloatTo(user, "50");
-    await user.click(screen.getByRole("button", { name: "Done" }));
+    setTillFloat(5000);
     expect(screen.queryByText(/cannot make a float/)).not.toBeInTheDocument();
-    // The top of the screen shows the new float.
-    expect(screen.getByRole("button", { name: /^Float .*: change$/ })).toHaveTextContent("€50.00");
+    // The bar at the foot of the screen shows the new float.
+    expect(screen.getByRole("button", { name: /Float breakdown/ })).toHaveTextContent("€50.00");
   });
 
   it("finds a float that banking the largest notes first would miss", async () => {
@@ -231,17 +225,6 @@ describe("counting a till", () => {
     expect(screen.getByTestId("to-bank")).toHaveTextContent("€60.00");
     const bank = await openBreakdown(user, /Bank breakdown/);
     expect(within(bank).getByRole("row", { name: /€20 × 3 €60.00/ })).toBeInTheDocument();
-  });
-
-  it("changes the float from the top of the screen, with decimals, and Enter ends it", async () => {
-    const user = await open("Till 1");
-    const float = await setFloatTo(user, "100.50");
-    expect(float).toHaveValue("100.50");
-    expect(cashupStore.get().floats["till-1"]).toBe(10050);
-
-    await user.keyboard("{Enter}");
-    expect(screen.queryByRole("dialog", { name: "Float" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Float .*: change$/ })).toHaveTextContent("€100.50");
   });
 
   it("keeps the breakdowns at the foot of the screen, one open at a time", async () => {
@@ -588,6 +571,16 @@ describe("settings", () => {
 
     expect(configStore.get().tills[0]?.name).toBe("Till 1!");
     expect(screen.queryByLabelText(/^Name of/)).not.toBeInTheDocument();
+  });
+
+  it("sets each till's float beside its name, with decimals", async () => {
+    const user = await openSettings();
+    const float = screen.getByLabelText("Float of Till 2");
+    expect(float).toHaveValue("100");
+    await user.clear(float);
+    await user.type(float, "75.50");
+    expect(cashupStore.get().floats["till-2"]).toBe(7550);
+    expect(cashupStore.get().floats["till-1"]).toBeUndefined();
   });
 
   it("cannot remove the only safe", async () => {

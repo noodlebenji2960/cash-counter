@@ -212,7 +212,7 @@ test.describe("the total while counting", () => {
     await sheetsClosed(page);
     await page.getByRole("tab", { name: "Coins" }).click();
 
-    const summary = page.locator(".count__summary");
+    const summary = page.locator(".screen-header");
     const dock = page.locator(".dock__bar");
     for (const label of ["€0.01 quantity", "€2 quantity", "€0.05 total"]) {
       const input = field(page, label);

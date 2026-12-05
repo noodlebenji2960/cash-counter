@@ -107,10 +107,10 @@ test.describe("movement", () => {
     await expect(panel).toBeVisible();
     expect(await animationName(panel)).toBe("rise-in");
     await expect(panel.getByRole("row", { name: /Total €100.00/ })).toBeVisible();
-    // It fills the screen from just under the totals at the top down to the bar it came from.
+    // It fills the screen from just under the header at the top down to the bar it came from.
     const bar = (await toggle.boundingBox())!;
     const box = (await panel.boundingBox())!;
-    const summary = (await page.locator(".count__summary").boundingBox())!;
+    const summary = (await page.locator(".screen-header").boundingBox())!;
     expect(Math.abs(box.y - (summary.y + summary.height))).toBeLessThanOrEqual(1);
     expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(Math.round(bar.y) + 1);
     expect(Math.round(box.y + box.height)).toBeGreaterThanOrEqual(Math.round(bar.y) - 5);

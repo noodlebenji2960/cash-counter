@@ -82,12 +82,15 @@ export async function press(
 /** Wait until no sheet is open: while one slides away, the page behind cannot be typed in. */
 export const sheetsClosed = (page: Page) => expect(page.locator("dialog[open]")).toHaveCount(0);
 
-/** Set a till's float from the figure at the top of its screen. */
+/** Set Till 1's float the way it is done, in Settings, and come back to where we were. */
 export async function setFloat(page: Page, amount: string) {
-  await page.getByRole("button", { name: /^Float .*: change$/ }).click();
-  await page.getByRole("dialog", { name: "Float" }).getByRole("textbox").fill(amount);
-  await page.getByRole("dialog", { name: "Float" }).getByRole("button", { name: "Done" }).click();
+  const back = page.url();
+  await page.goto("./");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByLabel("Float of Till 1", { exact: true }).fill(amount);
+  await page.getByRole("button", { name: "Done" }).click();
   await sheetsClosed(page);
+  await page.goto(back);
 }
 
 /** Open one of the breakdowns waiting at the foot of the screen. */

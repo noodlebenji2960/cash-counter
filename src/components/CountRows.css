@@ -37,8 +37,8 @@
 .row {
   background: color-mix(in oklab, var(--roll, transparent) 14%, transparent);
   transition: background-color var(--dur-fast) var(--ease-out);
-  /* Auto scroll stops the row just below the summary that stays at the top. */
-  scroll-margin-top: calc(var(--summary, 0rem) + env(safe-area-inset-top, 0px) + var(--space-2));
+  /* Auto scroll stops the row just below the header that stays at the top. */
+  scroll-margin-top: calc(var(--header, 0rem) + env(safe-area-inset-top, 0px) + var(--space-2));
 }
 
 /* No gap: each row's fields share their top edge with the fields above. */

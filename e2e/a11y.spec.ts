@@ -41,11 +41,6 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(page.getByText(/cannot make a float/)).toBeVisible();
       await openBreakdown(page, "Float breakdown");
       await expectAccessible(page);
-
-      // The float being changed.
-      await page.getByRole("button", { name: /^Float .*: change$/ }).click();
-      await expect(page.getByRole("dialog", { name: "Float" })).toBeVisible();
-      await expectAccessible(page);
     });
 
     test("a till that is short of its float", async ({ page }) => {
