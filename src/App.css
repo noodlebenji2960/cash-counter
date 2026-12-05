@@ -27,6 +27,14 @@
   padding-top: var(--space-6);
 }
 
+/* The content takes all the height there is, which keeps the footer at the bottom. */
+.app__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
 /* Each screen arrives from the side it was reached from, fast at first and then settling. */
 .screen {
   flex: 1;

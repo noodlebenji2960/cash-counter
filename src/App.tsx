@@ -33,24 +33,27 @@ export default function App() {
   }, [screenName, t]);
 
   return (
-    <main className={`app ${view === "detail" ? "app--wide" : ""}`}>
-      {route.view === "list" && (
-        <AppHeader screen={screen} onOpenSettings={() => setSettingsOpen(true)} />
-      )}
+    <div className={`app ${view === "detail" ? "app--wide" : ""}`}>
+      <main className="app__main">
+        {route.view === "list" && (
+          <AppHeader screen={screen} onOpenSettings={() => setSettingsOpen(true)} />
+        )}
 
-      {/* A new element for every address, so each screen plays its entrance: sliding in
-          from the right going deeper, from the left coming back, fading between tabs. */}
-      <div className="screen" data-nav={navDirection()} key={routeHash(route)}>
-        {route.view === "list" && <ItemList screen={screen} config={config} cashup={cashup} />}
-        {route.view === "detail" && <DetailScreen screen={screen} id={route.id} />}
-        {route.view === "history" && <HistoryScreen screen={screen} id={route.id} />}
-      </div>
+        {/* A new element for every address, so each screen plays its entrance: sliding in
+            from the right going deeper, from the left coming back, fading between tabs. */}
+        <div className="screen" data-nav={navDirection()} key={routeHash(route)}>
+          {route.view === "list" && <ItemList screen={screen} config={config} cashup={cashup} />}
+          {route.view === "detail" && <DetailScreen screen={screen} id={route.id} />}
+          {route.view === "history" && <HistoryScreen screen={screen} id={route.id} />}
+        </div>
+      </main>
 
+      {/* Beside the main content, not inside it: that is what makes it the page's footer. */}
       <Credit />
 
       {route.view === "list" && (
         <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       )}
-    </main>
+    </div>
   );
 }
