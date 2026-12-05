@@ -34,7 +34,7 @@ test("is installable: manifest, icons and a service worker", async ({ page, requ
     .toBe("activated");
 });
 
-test("keeps working with no connection", async ({ page, context }) => {
+test("keeps working with no connection", async ({ page, context, browserName }) => {
   await page.goto("./");
   await page.evaluate(() => navigator.serviceWorker.ready);
   // The first visit installs the service worker; from the next load on it serves the app.
@@ -43,9 +43,14 @@ test("keeps working with no connection", async ({ page, context }) => {
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
     .toBe(true);
 
-  // No connection: from here on, every request that reaches the network fails. (Firefox's
-  // own "offline" switch also blocks pages a service worker could serve, so it is not used.)
-  await context.route("**/*", (route) => route.abort("internetdisconnected"));
+  // No connection from here on. Firefox's own "offline" switch also blocks pages a service
+  // worker could serve, so there every request that reaches the network is failed instead;
+  // WebKit in turn refuses a page load that a test has interfered with.
+  if (browserName === "firefox") {
+    await context.route("**/*", (route) => route.abort("internetdisconnected"));
+  } else {
+    await context.setOffline(true);
+  }
   await page.reload();
 
   await expect(page.getByRole("heading", { name: "Cash Counter" })).toBeVisible();

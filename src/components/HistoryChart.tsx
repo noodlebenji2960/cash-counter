@@ -1,5 +1,5 @@
 import {
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -40,7 +40,8 @@ export function HistoryChart({ points, label }: Props) {
   const [active, setActive] = useState<number | null>(null);
 
   // The chart is drawn in real pixels so its text never scales: follow the container.
-  useEffect(() => {
+  // Measured before the first paint, or a narrow phone would show one frame too wide.
+  useLayoutEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
     const update = () => setWidth(Math.max(240, Math.floor(wrap.clientWidth)));

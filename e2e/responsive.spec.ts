@@ -67,7 +67,7 @@ for (const width of WIDTHS) {
     await page.getByRole("button", { name: "Show table" }).click();
     await expectNoSidewaysScroll(page, "history");
     const chart = await page.locator(".chart svg").boundingBox();
-    expect(chart!.x + chart!.width).toBeLessThanOrEqual(width);
+    expect(chart!.x + chart!.width, "the history chart").toBeLessThanOrEqual(width);
 
     // A safe
     await page.goto("./#/safe/safe-1");
