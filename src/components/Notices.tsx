@@ -1,4 +1,5 @@
 import { ConsentBanner } from "./ConsentBanner";
+import { InstallPrompt } from "./InstallPrompt";
 import "./Notices.css";
 import { StorageWarning } from "./StorageWarning";
 import { UpdatePrompt } from "./UpdatePrompt";
@@ -9,6 +10,7 @@ export function Notices() {
     <div className="notices">
       <StorageWarning />
       <ConsentBanner />
+      <InstallPrompt />
       <UpdatePrompt />
     </div>
   );

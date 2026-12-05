@@ -192,6 +192,10 @@ export function parseSettings(raw: unknown): Settings {
     accent: isAccent(source.accent) ? source.accent : DEFAULT_ACCENT,
     language: typeof source.language === "string" ? source.language : null,
     analytics: typeof source.analytics === "boolean" ? source.analytics : null,
+    installPutOffAt:
+      typeof source.installPutOffAt === "number" && Number.isFinite(source.installPutOffAt)
+        ? source.installPutOffAt
+        : null,
   };
 }
 

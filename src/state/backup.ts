@@ -20,8 +20,11 @@ import { SCHEMA, storageKey } from "./storageKeys";
 
 const APP = "cash-counter";
 
-/** Whether statistics are allowed is an answer given on one device: it stays out of the file. */
-type PortableSettings = Omit<Settings, "analytics">;
+/**
+ * Whether statistics are allowed, and whether installing was put off, are answers given on
+ * one device: they stay out of the file.
+ */
+type PortableSettings = Omit<Settings, "analytics" | "installPutOffAt">;
 
 export interface Backup {
   app: typeof APP;
@@ -35,7 +38,11 @@ export interface Backup {
 }
 
 export function createBackup(now: Date = new Date()): Backup {
-  const { analytics: _analytics, ...settings } = settingsStore.get();
+  const {
+    analytics: _analytics,
+    installPutOffAt: _installPutOffAt,
+    ...settings
+  } = settingsStore.get();
   return {
     app: APP,
     schema: SCHEMA,
@@ -87,7 +94,11 @@ export function readBackup(text: string): BackupReading {
   }
 
   const savedAt = typeof raw.savedAt === "string" ? Date.parse(raw.savedAt) : Number.NaN;
-  const { analytics: _analytics, ...settings } = parseSettings(raw.settings);
+  const {
+    analytics: _analytics,
+    installPutOffAt: _installPutOffAt,
+    ...settings
+  } = parseSettings(raw.settings);
   return {
     ok: true,
     config: parseConfig(raw.config),
@@ -103,7 +114,11 @@ export function restoreBackup(backup: Extract<BackupReading, { ok: true }>): voi
   configStore.set(backup.config);
   cashupStore.set(backup.cashup);
   historyStore.set(backup.history);
-  settingsStore.set((current) => ({ ...backup.settings, analytics: current.analytics }));
+  settingsStore.set((current) => ({
+    ...backup.settings,
+    analytics: current.analytics,
+    installPutOffAt: current.installPutOffAt,
+  }));
 }
 
 /**

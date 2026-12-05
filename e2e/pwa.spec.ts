@@ -69,3 +69,36 @@ test(
     await expect(field(page, "€10 quantity")).toHaveValue("7");
   },
 );
+
+test.describe("the offer to install", () => {
+  test.use({ askInstall: true });
+
+  test("explains the steps on an iPhone, and stays away once put off", async ({
+    page,
+    isMobile,
+    browserName,
+  }) => {
+    test.skip(!(isMobile && browserName === "webkit"), "only an iPhone gets the steps to follow");
+    await page.goto("./");
+    const offer = page.getByRole("region", { name: "Put Cash Counter on your home screen" });
+    await expect(offer).toBeVisible();
+    await expect(offer).toContainText("Add to Home Screen");
+
+    await offer.getByRole("button", { name: "Not now" }).click();
+    await expect(offer).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole("link", { name: /Till 1/ })).toBeVisible();
+    await expect(offer).toBeHidden();
+  });
+
+  test("is not made where the browser gives no way to install", async ({
+    page,
+    isMobile,
+    browserName,
+  }) => {
+    test.skip(isMobile && browserName === "webkit", "an iPhone is always offered the steps");
+    await page.goto("./");
+    await expect(page.getByRole("link", { name: /Till 1/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: /home screen/ })).toHaveCount(0);
+  });
+});

@@ -182,6 +182,7 @@ describe("parsers", () => {
         accent: "emerald",
         language: null,
         analytics: null,
+        installPutOffAt: null,
       },
     );
   });

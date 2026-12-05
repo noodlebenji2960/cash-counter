@@ -97,6 +97,7 @@
   "madeBy": "Made by",
   "install": "Install",
   "installApp": "Install app",
+  "installTitle": "Put Cash Counter on your home screen",
   "installBenefit": "On your home screen it opens like any other app, works without a connection, and the phone no longer clears its data on its own.",
   "installIosHint": "On iPhone or iPad: open this page in Safari, tap the Share button, then “Add to Home Screen”.",
   "installIosData": "The installed app starts empty. To bring your counts along, save a backup here and restore it there.",

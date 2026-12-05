@@ -12,12 +12,18 @@ type Fixtures = {
    * the banner is out of the way. null = never asked (the banner shows).
    */
   consent: boolean | null;
+  /**
+   * Whether the offer to install the app may show (it does on the iPhone project). Default:
+   * no, as if it had just been put off, so it covers nothing a test needs.
+   */
+  askInstall: boolean;
   /** Every request the page tried to make to Google. None of them leaves the test. */
   googleRequests: string[];
 };
 
 export const test = base.extend<Fixtures>({
   consent: [false, { option: true }],
+  askInstall: [false, { option: true }],
 
   googleRequests: [
     async ({ context }, provide) => {
@@ -34,7 +40,7 @@ export const test = base.extend<Fixtures>({
     { auto: true },
   ],
 
-  page: async ({ page, consent }, provide) => {
+  page: async ({ page, consent, askInstall }, provide) => {
     // Anything the browser reports as an error fails the test: a script that threw, a file
     // that did not load, or something the page's security policy blocked.
     const errors: string[] = [];
@@ -43,13 +49,17 @@ export const test = base.extend<Fixtures>({
       if (message.type() === "error") errors.push(message.text());
     });
 
-    if (consent !== null) {
-      // Runs on every load, so only fill in the answer while nothing is stored yet.
+    // Runs on every load, so only fill in the answers while nothing is stored yet.
+    const settings = {
+      ...(consent !== null ? { analytics: consent } : {}),
+      ...(askInstall ? {} : { installPutOffAt: Date.now() }),
+    };
+    if (Object.keys(settings).length > 0) {
       await page.addInitScript(
-        ({ key, analytics }) => {
-          if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ analytics }));
+        ({ key, value }) => {
+          if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(value));
         },
-        { key: storageKey("settings"), analytics: consent },
+        { key: storageKey("settings"), value: settings },
       );
     }
     await provide(page);

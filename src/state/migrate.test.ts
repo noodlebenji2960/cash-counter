@@ -96,6 +96,7 @@ describe("moving on from the first version's storage", () => {
       accent: "emerald",
       language: "es",
       analytics: false,
+      installPutOffAt: null,
     });
   });
 

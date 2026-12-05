@@ -29,7 +29,9 @@ amount to bank. A web app that installs on a phone and works without a connectio
   another phone, or in the installed app) and delete everything.
 - **Made for phones.** Android and iPhone alike: number keypads whose "next" moves down the
   column, large touch targets, nothing hidden behind hover, clear of the notch and home bar,
-  and installable on the home screen (Settings says how on each). It works just as well in
+  and installable on the home screen: the app offers it where it is not installed yet (the
+  browser's own prompt on Android and desktop, the steps to follow on iPhone and iPad), at
+  most once a month after "Not now", and Settings says how too. It works just as well in
   a desktop browser.
 
 ## Look and feel

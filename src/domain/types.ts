@@ -51,6 +51,8 @@ export interface Settings {
   language: string | null;
   /** Usage statistics: allowed, refused, or null = not asked yet. */
   analytics: boolean | null;
+  /** When the offer to install the app was last put off; null = never. */
+  installPutOffAt: number | null;
 }
 
 /** The two lists the app is made of. */
