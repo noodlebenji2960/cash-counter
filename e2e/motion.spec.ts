@@ -107,7 +107,9 @@ test.describe("movement", () => {
     await expect(panel).toBeVisible();
     expect(await animationName(panel)).toBe("rise-in");
     await expect(panel.getByRole("row", { name: /Total €100.00/ })).toBeVisible();
-    // It fills the screen from just under the header at the top down to the bar it came from.
+    // It fills the screen from just under the header at the top down to the bar it came from,
+    // once it has finished rising into place.
+    await expect.poll(() => panel.evaluate((element) => element.getAnimations().length)).toBe(0);
     const bar = (await toggle.boundingBox())!;
     const box = (await panel.boundingBox())!;
     const summary = (await page.locator(".screen-header").boundingBox())!;
