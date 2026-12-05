@@ -116,20 +116,20 @@ test.describe("movement", () => {
     await expect(panel).toHaveCount(0);
   });
 
-  test("the notes and the coins are views side by side that a swipe moves between", async ({
+  test("the coins and the notes are views side by side that a swipe moves between", async ({
     page,
   }) => {
     await openItem(page, "Till 1");
-    const coins = page.getByRole("tab", { name: "Coins" });
-    await coins.click();
-    await expect(coins).toHaveAttribute("aria-selected", "true");
-    await expect(field(page, "€2 quantity")).toBeInViewport();
-    await expect(field(page, "€50 quantity")).not.toBeInViewport();
-
-    // Scrolling the strip sideways, as a swipe does, brings the notes back and says so.
-    await page.locator(".pivot__strip").evaluate((strip) => strip.scrollTo({ left: 0 }));
-    await expect(page.getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");
+    const notes = page.getByRole("tab", { name: "Notes" });
+    await notes.click();
+    await expect(notes).toHaveAttribute("aria-selected", "true");
     await expect(field(page, "€50 quantity")).toBeInViewport();
+    await expect(field(page, "€2 quantity")).not.toBeInViewport();
+
+    // Scrolling the strip sideways, as a swipe does, brings the coins back and says so.
+    await page.locator(".pivot__strip").evaluate((strip) => strip.scrollTo({ left: 0 }));
+    await expect(page.getByRole("tab", { name: "Coins" })).toHaveAttribute("aria-selected", "true");
+    await expect(field(page, "€2 quantity")).toBeInViewport();
   });
 
   test("the history line draws itself", async ({ page }) => {

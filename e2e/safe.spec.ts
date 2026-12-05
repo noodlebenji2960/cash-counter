@@ -44,7 +44,9 @@ test("Enter moves down the rolls, then down the loose pieces", async ({ page }) 
   await page.keyboard.press("Enter");
   await expect(field(page, "€1 rolls")).toBeFocused();
 
-  await field(page, "€5 loose").focus();
+  // From the last coin it carries on into the notes, which come into view.
+  await field(page, "€0.01 loose").focus();
   await page.keyboard.press("Enter");
-  await expect(field(page, "€2 loose")).toBeFocused();
+  await expect(field(page, "€200 loose")).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");
 });

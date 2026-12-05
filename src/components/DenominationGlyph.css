@@ -3,8 +3,11 @@
 .glyph {
   display: block;
   flex: none;
+  box-sizing: border-box;
   width: 48px;
   height: 40px;
+  padding: 2px;
+  background: var(--picture-plate);
   object-fit: contain;
   /* A picture is not something to drag off the page or long-press to save. */
   -webkit-touch-callout: none;

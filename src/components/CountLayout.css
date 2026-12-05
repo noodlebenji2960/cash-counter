@@ -18,59 +18,79 @@
   padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom));
 }
 
-/* ── The summary: the answer the screen exists to give, always in view ───────── */
+/* ── The summary: three figures side by side, always in view ────────────────── */
 
 .count__summary {
   position: sticky;
   top: env(safe-area-inset-top, 0px);
   z-index: 2;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* The middle figure is the answer and gets the most room; the two either side share the
+     rest, pressed to the outer edges. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
   align-items: end;
-  gap: var(--space-1) var(--space-4);
+  gap: var(--space-2);
   min-height: var(--summary);
   margin: 0;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
 }
 
-.count__summary dl,
-.count__summary dd {
+.count__figure {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
   margin: 0;
 }
 
-/* The main figure, large and light, on the left. */
-.count__main dd {
-  font-size: clamp(1.5rem, 8vw, var(--text-2xl));
-  font-weight: var(--light);
-  line-height: 1.1;
-  overflow-wrap: anywhere;
+.count__figure dd {
+  margin: 0;
 }
 
-/* Two smaller figures stacked on the right. */
-.count__side {
-  display: grid;
-  gap: var(--space-1);
+.count__figure:first-child {
+  justify-items: start;
+  text-align: left;
+}
+
+.count__figure--main {
+  justify-items: center;
+  text-align: center;
+}
+
+.count__figure:last-child {
   justify-items: end;
   text-align: right;
 }
 
-.count__side dd {
-  font-size: var(--text-lg);
+/* The labels are small capitals; at three across they must stay on one line. */
+.count__figure .caps {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count__figure dd,
+.count__amount {
+  font-size: clamp(0.9375rem, 4.2vw, var(--text-lg));
   font-weight: var(--light);
   line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.count__figure--main dd {
+  font-size: clamp(1.375rem, 7vw, var(--text-2xl));
 }
 
 /* A figure in the summary that can be changed: pressed, it opens where it is set. */
 .count__edit {
-  display: grid;
-  justify-items: end;
   min-height: var(--tap);
-  padding: 0 0 0 var(--space-2);
+  padding: 0 0 2px;
   border: 0;
   border-bottom: var(--line) solid currentcolor;
   background: none;
   color: inherit;
-  text-align: right;
   cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out);
 }
@@ -79,17 +99,16 @@
   transform: scale(0.96);
 }
 
-.count__edit .amount {
+.count__amount {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: var(--text-lg);
-  font-weight: var(--light);
 }
 
 .count__edit svg {
-  width: 16px;
-  height: 16px;
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
 
 /* ── The dock: breakdowns at the foot of the screen, like a phone's app bar ─── */

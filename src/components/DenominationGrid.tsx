@@ -23,6 +23,8 @@ import { NumberField } from "./NumberField";
 type Props = {
   /** The notes, or the coins. */
   denominations: Denomination[];
+  /** These are the last rows of the count: the keypad's key on the last one says "done". */
+  endsCount?: boolean;
   rows: TillRows;
   /** Weights can only be typed for coins. */
   showWeight: boolean;
@@ -34,6 +36,7 @@ type Props = {
 /** One row per denomination: how many, optionally how heavy, and what that adds up to. */
 export function DenominationGrid({
   denominations,
+  endsCount = false,
   rows,
   showWeight,
   autoScroll,
@@ -81,7 +84,7 @@ export function DenominationGrid({
         const denomination = denominationLabel(d, locale);
         const problem = typingIn === key ? undefined : rowProblem(d, row, weights);
         const problemId = `till-${key}-problem`;
-        const enterKeyHint = index === denominations.length - 1 ? "done" : "next";
+        const enterKeyHint = endsCount && index === denominations.length - 1 ? "done" : "next";
 
         const onFocus = (event: FocusEvent<HTMLDivElement>) => {
           setTypingIn(key);

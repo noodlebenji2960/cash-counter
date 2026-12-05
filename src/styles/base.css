@@ -298,6 +298,10 @@ textarea,
 
 /* Hover only where there is a pointer to hover with: on a phone it would stick after a tap. */
 @media (hover: hover) {
+  .input:hover:not(:focus-visible, :disabled, .input--invalid) {
+    border-color: var(--control-border);
+  }
+
   .button:hover:not(:active, :disabled),
   .icon-button:hover:not(:active, :disabled) {
     background: var(--surface-2);
@@ -318,7 +322,8 @@ textarea,
   min-width: 0;
   min-height: var(--tap);
   padding: 0 var(--space-3);
-  border: var(--line) solid var(--control-border);
+  /* Barely there until the field is in use: the figures, not the boxes, are what to read. */
+  border: var(--line) solid var(--control-faint);
   background: var(--bg);
   color: var(--text);
   font-size: var(--text-md);

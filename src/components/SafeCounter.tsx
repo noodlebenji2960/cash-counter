@@ -112,32 +112,30 @@ export function SafeCounter({ rows, others, onRowChange, onOthersChange }: Props
     <CountLayout
       summary={
         <>
-          <dl className="count__main">
+          <dl className="count__figure">
+            <dt className="caps">{t("viewCoins")}</dt>
+            <dd>
+              <Amount value={totals.looseCoins + rolled} />
+            </dd>
+          </dl>
+          <dl className="count__figure count__figure--main">
             <dt className="caps">{t("grandTotal")}</dt>
             <dd>
               <Amount value={totals.grandTotal} data-testid="grand-total" />
             </dd>
           </dl>
-          <div className="count__side">
-            <dl>
-              <dt className="caps">{t("viewNotes")}</dt>
-              <dd>
-                <Amount value={totals.looseNotes} />
-              </dd>
-            </dl>
-            <dl>
-              <dt className="caps">{t("viewCoins")}</dt>
-              <dd>
-                <Amount value={totals.looseCoins + rolled} />
-              </dd>
-            </dl>
-          </div>
+          <dl className="count__figure">
+            <dt className="caps">{t("viewNotes")}</dt>
+            <dd>
+              <Amount value={totals.looseNotes} />
+            </dd>
+          </dl>
         </>
       }
       viewsLabel={t("denomination")}
       views={[
-        { id: "notes", label: t("viewNotes"), content: pieceRows(notes) },
         { id: "coins", label: t("viewCoins"), content: pieceRows(coins) },
+        { id: "notes", label: t("viewNotes"), content: pieceRows(notes) },
         {
           id: "other",
           label: t("viewOther"),

@@ -47,9 +47,10 @@ export function TillCounter({
     };
   }, [rows, float]);
 
-  const grid = (kind: typeof notes) => (
+  const grid = (kind: typeof notes, last = false) => (
     <DenominationGrid
       denominations={kind}
+      endsCount={last}
       rows={rows}
       showWeight={showWeight}
       autoScroll={autoScroll}
@@ -61,39 +62,37 @@ export function TillCounter({
     <CountLayout
       summary={
         <>
-          <dl className="count__main">
+          <button
+            type="button"
+            className="count__figure count__edit"
+            aria-label={t("changeFloat", { amount: formatMoney(float, locale) })}
+            onClick={onEditFloat}
+          >
+            <span className="caps">{t("float")}</span>
+            <span className="count__amount">
+              {formatMoney(float, locale)}
+              <Pencil aria-hidden="true" />
+            </span>
+          </button>
+          <dl className="count__figure count__figure--main">
             <dt className="caps">{t("totalCash")}</dt>
             <dd>
               <Amount value={total} data-testid="total-cash" />
             </dd>
           </dl>
-          <div className="count__side">
-            <dl>
-              <dt className="caps">{t("toBank")}</dt>
-              <dd>
-                <Amount value={split.bankTotal} data-testid="to-bank" />
-              </dd>
-            </dl>
-            <button
-              type="button"
-              className="count__edit"
-              aria-label={t("changeFloat", { amount: formatMoney(float, locale) })}
-              onClick={onEditFloat}
-            >
-              <span className="caps">{t("float")}</span>
-              <span className="amount">
-                {formatMoney(float, locale)}
-                <Pencil aria-hidden="true" />
-              </span>
-            </button>
-          </div>
+          <dl className="count__figure">
+            <dt className="caps">{t("bank")}</dt>
+            <dd>
+              <Amount value={split.bankTotal} data-testid="to-bank" />
+            </dd>
+          </dl>
         </>
       }
       notice={<FloatNote total={total} float={float} split={split} />}
       viewsLabel={t("denomination")}
       views={[
-        { id: "notes", label: t("viewNotes"), content: grid(notes) },
         { id: "coins", label: t("viewCoins"), content: grid(coins) },
+        { id: "notes", label: t("viewNotes"), content: grid(notes, true) },
       ]}
       dock={[
         {

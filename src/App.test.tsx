@@ -172,9 +172,11 @@ describe("counting a till", () => {
     await user.keyboard("{Enter}");
     expect(field("€50 quantity")).toHaveFocus();
 
-    await user.click(field("€0.02 total"));
+    // From the last coin it carries on into the notes, and the last note puts the keyboard away.
+    await user.click(field("€0.01 total"));
     await user.keyboard("{Enter}");
-    expect(field("€0.01 total")).toHaveFocus();
+    expect(field("€200 total")).toHaveFocus();
+    await user.click(field("€5 total"));
     await user.keyboard("{Enter}");
     expect(document.body).toHaveFocus();
   });
@@ -268,11 +270,12 @@ describe("counting a till", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
-  it("shows the notes and the coins as two views", async () => {
+  it("shows the coins and the notes as two views, coins first", async () => {
     const user = await open("Till 1");
     const notes = screen.getByRole("tab", { name: "Notes" });
     const coins = screen.getByRole("tab", { name: "Coins" });
-    expect(notes).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Coins", "Notes"]);
+    expect(coins).toHaveAttribute("aria-selected", "true");
     expect(
       within(screen.getByRole("tabpanel", { name: "Notes" })).queryByLabelText("€2 quantity"),
     ).toBeNull();
@@ -280,14 +283,14 @@ describe("counting a till", () => {
       within(screen.getByRole("tabpanel", { name: "Coins" })).getByLabelText("€2 quantity"),
     ).toBeInTheDocument();
 
-    await user.click(coins);
-    expect(coins).toHaveAttribute("aria-selected", "true");
-    expect(notes).toHaveAttribute("aria-selected", "false");
+    await user.click(notes);
+    expect(notes).toHaveAttribute("aria-selected", "true");
+    expect(coins).toHaveAttribute("aria-selected", "false");
 
     // The arrow keys move between them too.
     await user.keyboard("{ArrowLeft}");
-    expect(notes).toHaveAttribute("aria-selected", "true");
-    expect(notes).toHaveFocus();
+    expect(coins).toHaveAttribute("aria-selected", "true");
+    expect(coins).toHaveFocus();
   });
 
   it("lets the clear button be pressed only when there is something to clear", async () => {
@@ -446,9 +449,10 @@ describe("counting a safe", () => {
     await user.keyboard("4{Enter}");
     expect(field("€1 rolls")).toHaveFocus();
 
-    await user.click(field("€5 loose"));
+    // From the last coin it carries on into the notes.
+    await user.click(field("€0.01 loose"));
     await user.keyboard("{Enter}");
-    expect(field("€2 loose")).toHaveFocus();
+    expect(field("€200 loose")).toHaveFocus();
   });
 
   it("keeps the typed-in row in place while it becomes an item", async () => {
