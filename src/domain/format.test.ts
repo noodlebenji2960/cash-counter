@@ -3,7 +3,6 @@ import { denomKey, denominations, type Denomination } from "./currency";
 import {
   currencySymbol,
   decimalSeparator,
-  denominationFace,
   denominationLabel,
   formatAxisDate,
   formatAxisMoney,
@@ -68,22 +67,13 @@ describe("denominations", () => {
     expect(plain(denominationLabel(denom(5), "es-ES"))).toBe("0,05 €");
   });
 
-  it("prints a short face on each piece", () => {
-    expect(denominationFace(denom(20000), "en-GB")).toBe("200");
-    expect(denominationFace(denom(200), "en-GB")).toBe("2€");
-    expect(denominationFace(denom(20), "en-GB")).toBe("20c");
-    expect(denominationFace(denom(1), "en-GB")).toBe("1c");
-  });
-
   it("takes the currency sign from Intl", () => {
     expect(currencySymbol("en-GB")).toBe("€");
   });
 
-  it("gives every denomination a different label and face", () => {
+  it("gives every denomination a different label", () => {
     const labels = denominations.map((d) => denominationLabel(d, "en-GB"));
-    const faces = denominations.map((d) => denominationFace(d, "en-GB"));
     expect(new Set(labels).size).toBe(denominations.length);
-    expect(new Set(faces).size).toBe(denominations.length);
   });
 
   it("lists denominations from highest to lowest, each filed under its own key", () => {

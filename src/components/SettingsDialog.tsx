@@ -1,7 +1,8 @@
 import { Check, Download, Pencil, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { consentStatus } from "../analytics/analytics";
+import { fieldAmount, moneyOnly, parseCents } from "../domain/money";
 import type { Item, ThemePreference } from "../domain/types";
 import { SUPPORTED_LANGUAGES, languageName } from "../i18n";
 import {
@@ -11,14 +12,17 @@ import {
   removeTill,
   renameSafe,
   renameTill,
+  setFloat,
   updateSettings,
 } from "../state/actions";
 import { promptInstall, useInstallState } from "../state/install";
 import { useStore } from "../state/persistentStore";
-import { configStore, settingsStore } from "../state/stores";
+import { DEFAULT_FLOAT, cashupStore, configStore, settingsStore } from "../state/stores";
+import { ACCENT_IDS, accentColour, type AccentId } from "../styles/accents";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DataSettings } from "./DataSettings";
 import { Dialog } from "./Dialog";
+import { NumberField } from "./NumberField";
 import { PrivacyDialog } from "./PrivacyDialog";
 import "./SettingsDialog.css";
 import { Switch } from "./Switch";
@@ -31,6 +35,27 @@ const THEMES: { value: ThemePreference; label: "themeSystem" | "themeLight" | "t
   { value: "dark", label: "themeDark" },
 ];
 
+/** The name of each accent colour, as the translations call it. */
+const ACCENT_NAMES = {
+  emerald: "accentEmerald",
+  green: "accentGreen",
+  teal: "accentTeal",
+  cyan: "accentCyan",
+  cobalt: "accentCobalt",
+  indigo: "accentIndigo",
+  violet: "accentViolet",
+  pink: "accentPink",
+  magenta: "accentMagenta",
+  crimson: "accentCrimson",
+  red: "accentRed",
+  orange: "accentOrange",
+  brown: "accentBrown",
+  olive: "accentOlive",
+  steel: "accentSteel",
+  mauve: "accentMauve",
+  taupe: "accentTaupe",
+} as const satisfies Record<AccentId, string>;
+
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -41,6 +66,7 @@ export function SettingsDialog({ open, onClose }: Props) {
   const { t } = useTranslation();
   const config = useStore(configStore);
   const settings = useStore(settingsStore);
+  const { floats } = useStore(cashupStore);
   const [removing, setRemoving] = useState<{ kind: Kind; item: Item } | null>(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const consent = consentStatus(settings.analytics);
@@ -65,6 +91,20 @@ export function SettingsDialog({ open, onClose }: Props) {
           onAdd={addTill}
           onRename={renameTill}
           onRemove={(item) => setRemoving({ kind: "till", item })}
+          extraHeading={t("float")}
+          // Each till's float, beside its name.
+          renderExtra={(item) => (
+            <NumberField
+              className="settings__float"
+              aria-label={t("floatOfShort", { name: item.name })}
+              decimal
+              value={fieldAmount(floats[item.id] ?? DEFAULT_FLOAT)}
+              sanitize={moneyOnly}
+              onValueChange={(text) => setFloat(item.id, parseCents(text))}
+              maxLength={8}
+              enterKeyHint="done"
+            />
+          )}
         />
         <ItemsSection
           title={t("safes")}
@@ -106,6 +146,29 @@ export function SettingsDialog({ open, onClose }: Props) {
                 onChange={() => updateSettings({ theme: value })}
               />
               <span>{t(label)}</span>
+            </label>
+          ))}
+        </fieldset>
+
+        <fieldset className="settings__section settings__accents">
+          <legend className="settings__heading caps">{t("accentColour")}</legend>
+          {ACCENT_IDS.map((accent) => (
+            <label
+              key={accent}
+              className="settings__accent pressable"
+              style={{ "--swatch": accentColour(accent) } as CSSProperties}
+            >
+              <input
+                type="radio"
+                name="accent"
+                className="visually-hidden"
+                checked={settings.accent === accent}
+                onChange={() => updateSettings({ accent })}
+              />
+              <span className="settings__swatch">
+                <Check aria-hidden="true" />
+              </span>
+              <span className="visually-hidden">{t(ACCENT_NAMES[accent])}</span>
             </label>
           ))}
         </fieldset>
@@ -176,10 +239,22 @@ type ItemsSectionProps = {
   onAdd: () => void;
   onRename: (id: string, name: string) => void;
   onRemove: (item: Item) => void;
+  /** Something more to set for each one, beside its name (a till's float). */
+  renderExtra?: (item: Item) => ReactNode;
+  extraHeading?: string;
 };
 
 /** The list of tills (or safes) with add, rename and remove. */
-function ItemsSection({ title, addLabel, items, onAdd, onRename, onRemove }: ItemsSectionProps) {
+function ItemsSection({
+  title,
+  addLabel,
+  items,
+  onAdd,
+  onRename,
+  onRemove,
+  renderExtra,
+  extraHeading,
+}: ItemsSectionProps) {
   const { t } = useTranslation();
   // The name before editing started: Escape, or an emptied field, puts it back.
   const [editing, setEditing] = useState<{ id: string; before: string } | null>(null);
@@ -203,7 +278,14 @@ function ItemsSection({ title, addLabel, items, onAdd, onRename, onRemove }: Ite
 
   return (
     <section className="settings__section">
-      <h3 className="settings__heading caps">{title}</h3>
+      <div className="settings__items-head">
+        <h3 className="settings__heading caps">{title}</h3>
+        {extraHeading && (
+          <span className="settings__heading caps" aria-hidden="true">
+            {extraHeading}
+          </span>
+        )}
+      </div>
       <ul className="settings__items">
         {items.map((item) => {
           const isEditing = editing?.id === item.id;
@@ -247,6 +329,7 @@ function ItemsSection({ title, addLabel, items, onAdd, onRename, onRemove }: Ite
               ) : (
                 <span className="settings__name">{item.name}</span>
               )}
+              {renderExtra?.(item)}
               {/* Two buttons with keys of their own, so that one never turns into the other
                   under a finger: pressing the tick blurs the field first, and a click that
                   then landed on a recycled button would start the rename all over again. */}

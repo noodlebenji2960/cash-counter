@@ -1,5 +1,6 @@
 /** What the app keeps: the tills and safes that exist, what was counted in them, and settings. */
 
+import type { AccentId } from "../styles/accents";
 import type { Cents } from "./money";
 import type { OtherItem, SafeRows } from "./safe";
 import type { TillRows } from "./till";
@@ -45,6 +46,7 @@ export interface Settings {
   showWeight: boolean;
   autoScroll: boolean;
   theme: ThemePreference;
+  accent: AccentId;
   /** null = follow the browser's language. */
   language: string | null;
   /** Usage statistics: allowed, refused, or null = not asked yet. */

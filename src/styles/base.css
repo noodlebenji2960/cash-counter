@@ -158,7 +158,27 @@ summary,
   touch-action: manipulation;
 }
 
-/* Nor select its label like text: the control and everything inside it. */
+/*
+ * What can be selected like text is decided here and nowhere else: what is typed into a
+ * field, and amounts of money (to copy a figure). Everything else, labels, headings,
+ * buttons, tiles and notices included, cannot be selected, so a long press or a drag on a
+ * phone never lights up half a screen.
+ */
+body,
+body * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+.amount,
+.selectable {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Never anything that is pressed, nor anything inside it: a tile's total is part of the tile. */
 :is(
   button,
   select,
@@ -166,10 +186,21 @@ summary,
   [role="button"],
   [role="switch"],
   [role="slider"],
+  [role="tab"],
   .button,
   .pressable
 ),
-:is(button, summary, [role="button"], [role="switch"], [role="slider"], .button, .pressable) * {
+:is(
+    button,
+    summary,
+    [role="button"],
+    [role="switch"],
+    [role="slider"],
+    [role="tab"],
+    .button,
+    .pressable
+  )
+  * {
   -webkit-user-select: none;
   user-select: none;
 }

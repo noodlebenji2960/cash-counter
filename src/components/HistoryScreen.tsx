@@ -104,7 +104,7 @@ export function HistoryScreen({ series: opensOn }: Props) {
                   {[...points].reverse().map((point) => (
                     <tr key={point.timestamp}>
                       <td>{formatDateTime(point.timestamp, locale)}</td>
-                      <td className="num">{formatMoney(point.value, locale)}</td>
+                      <td className="num selectable">{formatMoney(point.value, locale)}</td>
                     </tr>
                   ))}
                 </tbody>

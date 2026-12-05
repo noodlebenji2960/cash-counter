@@ -14,7 +14,7 @@ test("adds, renames and removes a till", async ({ page }) => {
   await dialog.getByLabel("Name of Till 4").press("Enter");
   // Enter ends the rename and hands the keyboard back to the pencil, without pressing it.
   await expect(dialog.getByRole("button", { name: "Rename Drive-through" })).toBeFocused();
-  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await expect(dialog.getByLabel(/^Name of/)).toHaveCount(0);
 
   await dialog.getByRole("button", { name: "Remove Till 2" }).click();
   await page
@@ -44,7 +44,7 @@ for (const [where, position] of [
     await expect(dialog.getByRole("button", { name: "Rename Front" })).toBeVisible();
     // It stays ended: the press must not land on the pencil that takes the tick's place.
     await page.waitForTimeout(400);
-    await expect(dialog.getByRole("textbox")).toHaveCount(0);
+    await expect(dialog.getByLabel(/^Name of/)).toHaveCount(0);
     await expect(dialog.locator(".settings__name").first()).toHaveText("Front");
   });
 }
@@ -55,7 +55,7 @@ test("Escape gives up a rename and leaves Settings open", async ({ page }) => {
   await dialog.getByLabel("Name of Till 1").fill("Something else");
   await page.keyboard.press("Escape");
 
-  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await expect(dialog.getByLabel(/^Name of/)).toHaveCount(0);
   await expect(dialog.locator(".settings__name").first()).toHaveText("Till 1");
   await expect(dialog).toBeVisible();
 });

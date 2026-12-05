@@ -93,6 +93,7 @@ describe("moving on from the first version's storage", () => {
       showWeight: true,
       autoScroll: false,
       theme: "dark",
+      accent: "emerald",
       language: "es",
       analytics: false,
     });

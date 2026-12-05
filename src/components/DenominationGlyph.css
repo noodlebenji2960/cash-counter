@@ -1,70 +1,12 @@
-/*
- * Notes and coins keep the colours of the real thing in both themes, so they are plain
- * values here rather than theme tokens. The ink is dark on all of them (4.5:1 or better).
- * A note is a wide block; a coin is a square, its frame the metal of the coin's rim.
- */
-
+/* The real note or coin, in a square slot so the columns line up. Notes are cropped details
+   standing upright; coins are round, as coins are. */
 .glyph {
+  display: block;
   flex: none;
   width: 48px;
-  height: 32px;
-}
-
-.glyph__edge {
-  fill: var(--glyph-edge);
-}
-
-.glyph__face {
-  fill: var(--glyph-face);
-}
-
-.glyph__text {
-  fill: #14181b;
-  font-family: var(--font);
-  font-size: 10.5px;
-  font-weight: var(--bold);
-}
-
-/* Notes: the colour of each euro note. */
-.glyph[data-tone="note-5"] {
-  --glyph-edge: #7f8d8e;
-  --glyph-face: #a3aeaf;
-}
-.glyph[data-tone="note-10"] {
-  --glyph-edge: #cf5049;
-  --glyph-face: #e2837d;
-}
-.glyph[data-tone="note-20"] {
-  --glyph-edge: #3f7fc4;
-  --glyph-face: #79a9dc;
-}
-.glyph[data-tone="note-50"] {
-  --glyph-edge: #dd8327;
-  --glyph-face: #edab63;
-}
-.glyph[data-tone="note-100"] {
-  --glyph-edge: #4a9a4f;
-  --glyph-face: #7fbd83;
-}
-.glyph[data-tone="note-200"] {
-  --glyph-edge: #c0962a;
-  --glyph-face: #dbb95c;
-}
-
-/* Coins: rim, then centre. */
-.glyph[data-tone="coin-silver-gold"] {
-  --glyph-edge: #b9c0c7;
-  --glyph-face: #e3bd4f;
-}
-.glyph[data-tone="coin-gold-silver"] {
-  --glyph-edge: #d9ae3c;
-  --glyph-face: #d3d8dd;
-}
-.glyph[data-tone="coin-gold"] {
-  --glyph-edge: #cfa233;
-  --glyph-face: #e6c35c;
-}
-.glyph[data-tone="coin-copper"] {
-  --glyph-edge: #b5713d;
-  --glyph-face: #d2925f;
+  height: 40px;
+  object-fit: contain;
+  /* A picture is not something to drag off the page or long-press to save. */
+  -webkit-touch-callout: none;
+  pointer-events: none;
 }

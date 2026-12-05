@@ -35,8 +35,12 @@ test.describe("pressing things", () => {
     for (const control of await page.getByRole("button").all()) {
       expect(await userSelect(control)).toBe("none");
     }
-    // What is read rather than pressed stays selectable.
+    // Only what is typed and amounts of money can be selected: not labels or headings.
     expect(await userSelect(page.getByTestId("total-cash"))).not.toBe("none");
+    expect(await userSelect(page.getByLabel("€50 quantity", { exact: true }))).not.toBe("none");
+    expect(await userSelect(page.getByRole("heading", { name: "Till 1" }))).toBe("none");
+    expect(await userSelect(page.getByText("Total cash"))).toBe("none");
+    expect(await userSelect(page.getByRole("tab", { name: "Coins" }))).toBe("none");
   });
 });
 
@@ -60,7 +64,7 @@ test.describe("movement", () => {
     await page.getByRole("button", { name: "Settings" }).click();
     const sheet = page.locator("dialog.dialog").first();
     await expect(sheet).toBeVisible();
-    expect(await animationName(sheet)).toBe("sheet-in");
+    expect(await animationName(sheet)).toBe("turnstile-in");
 
     // Note every state the sheet passes through: the exit is over in a fifth of a second.
     await sheet.evaluate((element) => {
@@ -79,7 +83,7 @@ test.describe("movement", () => {
       () => (window as unknown as { sheetStates: string[] }).sheetStates,
     );
     // Still open while its exit plays, and only then closed.
-    expect(states).toContain("open:sheet-out");
+    expect(states).toContain("open:turnstile-out");
     expect(states.at(-1)).toMatch(/^closed:/);
   });
 
@@ -92,18 +96,40 @@ test.describe("movement", () => {
     await expect(total).toHaveText("€150.00");
   });
 
-  test("a breakdown unfolds and folds", async ({ page }) => {
+  test("a breakdown rises from the foot of the screen and goes again", async ({ page }) => {
     await openItem(page, "Till 1");
     await field(page, "€50 quantity").fill("3");
     const toggle = page.getByRole("button", { name: /Float breakdown/ });
-    const body = page.locator(".breakdown__body").first();
+    const panel = page.getByRole("region", { name: "Float breakdown" });
 
-    await expect(body).toBeHidden();
+    await expect(panel).toHaveCount(0);
     await toggle.click();
-    await expect(body).toBeVisible();
-    await expect(body.getByRole("row", { name: /Total €100.00/ })).toBeVisible();
+    await expect(panel).toBeVisible();
+    expect(await animationName(panel)).toBe("rise-in");
+    await expect(panel.getByRole("row", { name: /Total €100.00/ })).toBeVisible();
+    // It sits above the bar it came from, at the foot of the screen.
+    const bar = (await toggle.boundingBox())!;
+    const box = (await panel.boundingBox())!;
+    expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(Math.round(bar.y) + 1);
+    expect(Math.round(bar.y + bar.height)).toBeGreaterThanOrEqual(page.viewportSize()!.height - 40);
     await toggle.click();
-    await expect(body).toBeHidden();
+    await expect(panel).toHaveCount(0);
+  });
+
+  test("the notes and the coins are views side by side that a swipe moves between", async ({
+    page,
+  }) => {
+    await openItem(page, "Till 1");
+    const coins = page.getByRole("tab", { name: "Coins" });
+    await coins.click();
+    await expect(coins).toHaveAttribute("aria-selected", "true");
+    await expect(field(page, "€2 quantity")).toBeInViewport();
+    await expect(field(page, "€50 quantity")).not.toBeInViewport();
+
+    // Scrolling the strip sideways, as a swipe does, brings the notes back and says so.
+    await page.locator(".pivot__strip").evaluate((strip) => strip.scrollTo({ left: 0 }));
+    await expect(page.getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");
+    await expect(field(page, "€50 quantity")).toBeInViewport();
   });
 
   test("the history line draws itself", async ({ page }) => {

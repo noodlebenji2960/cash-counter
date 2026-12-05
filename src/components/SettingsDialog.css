@@ -47,6 +47,64 @@
   flex: 1;
 }
 
+/* The heading of the list, and of the column beside the names (a till's float). */
+.settings__items-head {
+  display: flex;
+  justify-content: space-between;
+  /* Over the float fields, which stand before the two buttons. */
+  padding-right: calc(2 * var(--tap) + 2 * var(--space-1));
+}
+
+.settings__item .settings__float {
+  flex: none;
+  width: 5.5rem;
+}
+
+/* Square swatches of the accent colours, the chosen one ticked. */
+.settings__accents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr));
+  gap: var(--space-1);
+}
+
+.settings__accents legend {
+  margin-bottom: var(--space-2);
+}
+
+.settings__swatch {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-height: var(--tap);
+  background: var(--swatch);
+  color: var(--accent-ink);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.settings__swatch svg {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.settings__accent input:checked + .settings__swatch {
+  outline: var(--line) solid var(--text);
+  outline-offset: 2px;
+}
+
+.settings__accent input:checked + .settings__swatch svg {
+  opacity: 1;
+}
+
+.settings__accent:active .settings__swatch {
+  transform: scale(0.92);
+}
+
+.settings__accent input:focus-visible + .settings__swatch {
+  outline: var(--line) solid var(--text);
+  outline-offset: 4px;
+}
+
 /* Three choices side by side in one frame, the chosen one filled in. */
 .settings__themes {
   display: grid;

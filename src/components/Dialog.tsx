@@ -16,7 +16,10 @@ type Props = {
 /**
  * Anything shown over the page. Built on the browser's own <dialog>, which traps focus,
  * closes on Escape (and on Android's Back), and hides the page from screen readers.
- * It slides in, and slides out again before it really closes.
+ *
+ * On a phone it is a whole page, as on a Windows phone: the app's name in small capitals, the
+ * title large and light, and the buttons across the bottom. It swings in like a turnstile, and
+ * swings out again before it really closes. On a wider screen it is a block in the middle.
  */
 export function Dialog({ open, title, onClose, children, footer }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -80,9 +83,14 @@ export function Dialog({ open, title, onClose, children, footer }: Props) {
       {phase !== "closed" && (
         <div className="dialog__panel">
           <header className="dialog__header">
-            <h2 id={titleId} className="dialog__title">
-              {shown.title}
-            </h2>
+            <div className="dialog__heading">
+              <p className="dialog__app caps" aria-hidden="true">
+                {t("appName")}
+              </p>
+              <h2 id={titleId} className="dialog__title">
+                {shown.title}
+              </h2>
+            </div>
             <button type="button" className="icon-button" aria-label={t("close")} onClick={onClose}>
               <X aria-hidden="true" />
             </button>

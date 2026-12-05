@@ -1,6 +1,6 @@
-import { useState, type FocusEvent } from "react";
+import { useState, type CSSProperties, type FocusEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { denomKey, denominations, type Denomination } from "../domain/currency";
+import { denomKey, type Denomination } from "../domain/currency";
 import { denominationLabel, formatNumber } from "../domain/format";
 import { MAX_QTY, decimalOnly, digitsOnly, moneyOnly } from "../domain/money";
 import {
@@ -15,13 +15,16 @@ import {
 } from "../domain/till";
 import { useLocale } from "../i18n/useLocale";
 import { motionAllowed } from "../state/motion";
+import "./CountRows.css";
 import { DenominationGlyph } from "./DenominationGlyph";
-import "./DenominationGrid.css";
 import { enterMovesDown } from "./fieldNav";
 import { NumberField } from "./NumberField";
 
 type Props = {
+  /** The notes, or the coins. */
+  denominations: Denomination[];
   rows: TillRows;
+  /** Weights can only be typed for coins. */
   showWeight: boolean;
   /** Bring the row being typed in to the top of the screen, clear of the keyboard. */
   autoScroll: boolean;
@@ -29,9 +32,16 @@ type Props = {
 };
 
 /** One row per denomination: how many, optionally how heavy, and what that adds up to. */
-export function DenominationGrid({ rows, showWeight, autoScroll, onRowChange }: Props) {
+export function DenominationGrid({
+  denominations,
+  rows,
+  showWeight,
+  autoScroll,
+  onRowChange,
+}: Props) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const weights = showWeight && denominations.some((d) => d.weight > 0);
   // A row is only told it is wrong once the typist has left it: "15" is not a mistake on
   // the way to "150".
   const [typingIn, setTypingIn] = useState<string | null>(null);
@@ -39,18 +49,23 @@ export function DenominationGrid({ rows, showWeight, autoScroll, onRowChange }: 
   const explain = (d: Denomination, problem: RowProblem): string => {
     const denomination = denominationLabel(d, locale);
     if (problem.kind === "weightBetween") return t("problemWeight", problem);
-    if (problem.kind === "tooMany")
+    if (problem.kind === "tooMany") {
       return t("problemTooMany", { max: formatNumber(MAX_QTY, locale) });
+    }
     return t(d.kind === "coin" ? "problemTotalCoins" : "problemTotalNotes", { denomination });
   };
 
+  const columns = weights
+    ? "48px minmax(0, 1fr) 0.75rem minmax(0, 1fr) 0.75rem minmax(0, 1fr)"
+    : "48px minmax(0, 1fr) 0.75rem minmax(0, 1fr)";
+
   return (
-    <div className={`grid ${showWeight ? "grid--weight" : ""}`} data-columns>
-      <div className="grid__row grid__head" aria-hidden="true">
+    <div className="rows" style={{ "--columns": columns } as CSSProperties}>
+      <div className="rows__head" aria-hidden="true">
         <span />
         <span>{t("qty")}</span>
         <span />
-        {showWeight && (
+        {weights && (
           <>
             <span>{t("weightGrams")}</span>
             <span />
@@ -64,7 +79,7 @@ export function DenominationGrid({ rows, showWeight, autoScroll, onRowChange }: 
         const row = rows[key];
         const shown = rowText(d, row);
         const denomination = denominationLabel(d, locale);
-        const problem = typingIn === key ? undefined : rowProblem(d, row, showWeight);
+        const problem = typingIn === key ? undefined : rowProblem(d, row, weights);
         const problemId = `till-${key}-problem`;
         const enterKeyHint = index === denominations.length - 1 ? "done" : "next";
 
@@ -80,7 +95,7 @@ export function DenominationGrid({ rows, showWeight, autoScroll, onRowChange }: 
 
         return (
           <div
-            className="grid__row"
+            className="row"
             key={key}
             data-roll={d.rollColor ?? undefined}
             onFocus={onFocus}
@@ -88,7 +103,9 @@ export function DenominationGrid({ rows, showWeight, autoScroll, onRowChange }: 
               if (!event.currentTarget.contains(event.relatedTarget)) setTypingIn(null);
             }}
           >
-            <DenominationGlyph denomination={d} />
+            <span className="row__picture">
+              <DenominationGlyph denomination={d} />
+            </span>
 
             <NumberField
               id={`till-${key}-qty`}
@@ -102,11 +119,11 @@ export function DenominationGrid({ rows, showWeight, autoScroll, onRowChange }: 
               maxLength={6}
               enterKeyHint={enterKeyHint}
             />
-            <span className="grid__equals" aria-hidden="true">
+            <span className="row__equals" aria-hidden="true">
               =
             </span>
 
-            {showWeight && (
+            {weights && (
               <>
                 <NumberField
                   id={`till-${key}-weight`}
@@ -119,12 +136,11 @@ export function DenominationGrid({ rows, showWeight, autoScroll, onRowChange }: 
                   onKeyDown={enterMovesDown}
                   data-column="weight"
                   invalid={problem?.kind === "weightBetween"}
-                  disabled={!d.weight}
-                  placeholder={d.weight ? "0" : "–"}
+                  placeholder="0"
                   maxLength={8}
                   enterKeyHint={enterKeyHint}
                 />
-                <span className="grid__equals" aria-hidden="true">
+                <span className="row__equals" aria-hidden="true">
                   =
                 </span>
               </>
@@ -134,7 +150,7 @@ export function DenominationGrid({ rows, showWeight, autoScroll, onRowChange }: 
               id={`till-${key}-total`}
               aria-label={t("fieldTotal", { denomination })}
               aria-describedby={problem && problem.kind !== "weightBetween" ? problemId : undefined}
-              className="grid__total"
+              className="row__total"
               decimal
               value={shown.total}
               sanitize={moneyOnly}
@@ -148,7 +164,7 @@ export function DenominationGrid({ rows, showWeight, autoScroll, onRowChange }: 
             />
 
             {problem && (
-              <p className="grid__problem" id={problemId} role="alert">
+              <p className="row__problem" id={problemId} role="alert">
                 {explain(d, problem)}
               </p>
             )}

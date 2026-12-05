@@ -73,13 +73,14 @@ test.describe("before answering", () => {
     await expect(page.locator("dialog[open]")).toHaveCount(0);
 
     const viewport = page.viewportSize()!;
-    // Clear of the top edge, no wider than a sheet is, and centred sideways.
-    expect(fromBanner.y).toBeGreaterThan(0);
-    expect(fromBanner.width).toBeLessThanOrEqual(600);
-    expect(Math.abs(fromBanner.x * 2 + fromBanner.width - viewport.width)).toBeLessThanOrEqual(1);
-    // On a phone it rises from the bottom edge.
     if (viewport.width < 640) {
-      expect(Math.abs(fromBanner.y + fromBanner.height - viewport.height)).toBeLessThanOrEqual(1);
+      // On a phone a sheet is a whole page, as every other one is.
+      expect(fromBanner).toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+    } else {
+      // Wider, a block in the middle: clear of the top edge, no wider than a sheet, centred.
+      expect(fromBanner.y).toBeGreaterThan(0);
+      expect(fromBanner.width).toBeLessThanOrEqual(600);
+      expect(Math.abs(fromBanner.x * 2 + fromBanner.width - viewport.width)).toBeLessThanOrEqual(1);
     }
   });
 

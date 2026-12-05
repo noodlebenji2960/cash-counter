@@ -13,6 +13,7 @@
 
 import type { Settings, ThemePreference } from "../domain/types";
 import type { Language } from "../i18n";
+import type { AccentId } from "../styles/accents";
 import type { Route } from "../state/route";
 import { settingsStore } from "../state/stores";
 
@@ -53,6 +54,7 @@ export type AnalyticsEvent =
   | { name: "item_removed"; params: { kind: "till" | "safe" } }
   | { name: "setting_changed"; params: { setting: "language"; value: Language | "auto" } }
   | { name: "setting_changed"; params: { setting: "theme"; value: ThemePreference } }
+  | { name: "setting_changed"; params: { setting: "accent"; value: AccentId } }
   | {
       name: "setting_changed";
       params: { setting: "show_weight" | "auto_scroll"; value: "on" | "off" };

@@ -48,6 +48,10 @@ export function parseCents(text: string): Cents {
   return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : 0;
 }
 
+/** An amount as a field shows it: whole amounts without decimals ("100"), others in full ("75.50"). */
+export const fieldAmount = (cents: Cents): string =>
+  cents % 100 === 0 ? String(cents / 100) : plainAmount(cents);
+
 /** Cents as a plain decimal for a field ("150.00"). Built from integers, so always exact. */
 export const plainAmount = (cents: Cents): string =>
   `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;

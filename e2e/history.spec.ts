@@ -1,4 +1,4 @@
-import { expect, field, openItem, sheetsClosed, storageKey, test } from "./fixtures";
+import { expect, field, openItem, setFloat, sheetsClosed, storageKey, test } from "./fixtures";
 
 test("says so when there is no history yet", async ({ page }) => {
   await page.goto("./#/history");
@@ -27,7 +27,7 @@ test("counting is what makes history: floats and safes do not add points to the 
 }) => {
   await openItem(page, "Till 1");
   await field(page, "€50 quantity").fill("3");
-  await field(page, "Float target (€)").fill("150");
+  await setFloat(page, "150");
   await page.goto("./#/safes/safe-1");
   await field(page, "€2 rolls").fill("3"); // 150.00
 
@@ -41,7 +41,7 @@ test("counting is what makes history: floats and safes do not add points to the 
 });
 
 test("opens on the safes when it is reached from a safe", async ({ page }) => {
-  await openItem(page, "Office", "Safes");
+  await openItem(page, "Safe 1", "Safes");
   await field(page, "€2 rolls").fill("1");
   await page.getByRole("button", { name: "More options" }).click();
   await page.getByRole("button", { name: "View history" }).click();

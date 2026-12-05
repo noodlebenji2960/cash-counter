@@ -101,7 +101,7 @@ describe("parsers", () => {
   it("gives a fresh install three tills and a safe", () => {
     const config = parseConfig(undefined);
     expect(config.tills.map((till) => till.name)).toEqual(["Till 1", "Till 2", "Till 3"]);
-    expect(config.safes.map((safe) => safe.name)).toEqual(["Office"]);
+    expect(config.safes.map((safe) => safe.name)).toEqual(["Safe 1"]);
   });
 
   it("keeps the default ids fixed, so first counts survive a reload", () => {
@@ -174,13 +174,16 @@ describe("parsers", () => {
   });
 
   it("falls back to default settings one by one", () => {
-    expect(parseSettings({ showWeight: true, theme: "neon", language: 5 })).toEqual({
-      showWeight: true,
-      autoScroll: false,
-      theme: "system",
-      language: null,
-      analytics: null,
-    });
+    expect(parseSettings({ showWeight: true, theme: "neon", accent: "lime", language: 5 })).toEqual(
+      {
+        showWeight: true,
+        autoScroll: false,
+        theme: "system",
+        accent: "emerald",
+        language: null,
+        analytics: null,
+      },
+    );
   });
 });
 
@@ -343,6 +346,7 @@ describe("setting up tills and safes", () => {
     renameTill("till-1", "Front");
     renameSafe("safe-1", "Back office");
     expect(configStore.get().safes.map((safe) => safe.name)).toEqual(["Back office", "Safe 2"]);
+    expect(parseSettings({ accent: "cobalt" }).accent).toBe("cobalt");
     expect(configStore.get().tills[0]?.name).toBe("Front");
   });
 

@@ -26,12 +26,14 @@
   --placeholder: light-dark(#6e6e6e, #8f8f8f);
 
   /*
-   * Accent: the same in both themes. White on it, and it on white or black, all pass 4.5:1.
-   * It is only ever a fill, a border or a focus mark; text never wears it (on the grey
-   * panels it would be too faint to read).
+   * Accent: the same in both themes, and the user can pick another (Settings, styles/
+   * accents.ts sets it here). Every choice carries white text at 4.5:1 and stands out at 3:1
+   * on black and on the panels. It is only ever a fill, a border or a focus mark; text never
+   * wears it.
    */
   --accent: #008a00;
-  --accent-dark: #006e00; /* hover and pressed */
+  --accent-dark: color-mix(in oklab, var(--accent) 80%, #000); /* hover and pressed */
+  --accent-wash: color-mix(in oklab, var(--accent) 14%, transparent); /* a row being typed in */
   --accent-ink: #ffffff;
 
   /* Problems and destructive actions */
@@ -39,8 +41,8 @@
   --danger-fill: #c50500; /* bands, with white text */
   --danger-ink: #ffffff;
 
-  /* History chart. --series-1 passes the palette validator on --surface in both modes. */
-  --series-1: #008a00;
+  /* History chart: drawn in the accent, which every choice keeps readable on --surface. */
+  --series-1: var(--accent);
   --chart-grid: light-dark(#dcdcdc, #333333);
   --chart-axis: light-dark(#a8a8a8, #5a5a5a);
 

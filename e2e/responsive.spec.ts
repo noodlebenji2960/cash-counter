@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, field, sheetsClosed, test } from "./fixtures";
+import { expect, field, openBreakdown, setFloat, sheetsClosed, test } from "./fixtures";
 
 // From the narrowest phone still in use to a wide desktop window.
 const WIDTHS = [320, 360, 414, 600, 768, 1024, 1440];
@@ -20,7 +20,7 @@ async function expectNoSidewaysScroll(page: Page, what: string) {
           [
             document.documentElement,
             ...document.querySelectorAll(
-              ".app, dialog[open] .dialog__body, .history__table, .breakdown__clip",
+              ".app, dialog[open] .dialog__body, .history__table, .dock__panel, .pivot__view",
             ),
           ].map((box) => `${box.className || "page"}: ${box.scrollWidth - box.clientWidth}`),
         ),
@@ -82,11 +82,12 @@ for (const width of WIDTHS) {
     await field(page, "€0.01 quantity").fill("9999");
     await field(page, "€2 weight in grams").fill("90");
     await field(page, "€5 total").fill("3");
-    await field(page, "Float target (€)").fill("1999999.50");
+    await setFloat(page, "99999.50");
     await expect(page.getByRole("alert")).toHaveCount(2);
-    await page.getByRole("button", { name: /Float breakdown/ }).click();
+    await openBreakdown(page, "Bank breakdown");
     await expectNoSidewaysScroll(page, "a till with weights");
     for (const label of ["€200 quantity", "€0.01 weight in grams", "€0.01 total"]) {
+      await field(page, label).scrollIntoViewIfNeeded();
       await expectInsideWindow(page, label);
     }
     // Both figures of the total are readable in full.
@@ -113,6 +114,7 @@ for (const width of WIDTHS) {
     await field(page, "Other item 1 value").fill("12345.67");
     await expectNoSidewaysScroll(page, "a safe");
     for (const label of ["€2 rolls", "€0.50 loose", "Other item 1 value"]) {
+      await field(page, label).scrollIntoViewIfNeeded();
       await expectInsideWindow(page, label);
     }
     await expect(page.getByTestId("grand-total")).toBeVisible();

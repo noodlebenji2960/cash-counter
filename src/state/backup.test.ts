@@ -47,6 +47,7 @@ describe("a backup", () => {
       showWeight: true,
       autoScroll: false,
       theme: "dark",
+      accent: "emerald",
       language: "es",
     });
   });

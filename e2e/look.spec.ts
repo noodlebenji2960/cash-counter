@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, field, openItem, sheetsClosed, test } from "./fixtures";
+import { expect, field, openBreakdown, openItem, setFloat, sheetsClosed, test } from "./fixtures";
 
 /**
  * Every element on screen, as the browser actually draws it, with a rounded corner. The
@@ -33,15 +33,15 @@ test.describe("no rounded corners anywhere", () => {
 
     await field(page, "€50 quantity").fill("3");
     await field(page, "€2 weight in grams").fill("90");
-    await field(page, "Float target (€)").fill("75");
-    await page.getByRole("button", { name: /Float breakdown/ }).click();
+    await setFloat(page, "75");
+    await openBreakdown(page, "Float breakdown");
     expect(await roundedOnScreen(page), "a till").toEqual([]);
 
     await page.getByRole("button", { name: "Back" }).click();
     expect(await roundedOnScreen(page), "the tills").toEqual([]);
 
     await page.getByRole("link", { name: "Safes", exact: true }).click();
-    await page.getByRole("link", { name: /Office/ }).click();
+    await page.getByRole("link", { name: /Safe 1/ }).click();
     await field(page, "€2 rolls").fill("4");
     await field(page, "Other item 1 name").fill("Vouchers");
     expect(await roundedOnScreen(page), "a safe").toEqual([]);

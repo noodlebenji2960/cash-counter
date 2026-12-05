@@ -192,6 +192,9 @@ export function updateSettings(patch: Partial<Settings>): void {
   if (patch.theme !== undefined) {
     track({ name: "setting_changed", params: { setting: "theme", value: patch.theme } });
   }
+  if (patch.accent !== undefined) {
+    track({ name: "setting_changed", params: { setting: "accent", value: patch.accent } });
+  }
   if (patch.showWeight !== undefined) {
     track({
       name: "setting_changed",

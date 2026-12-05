@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, field, openItem, test } from "./fixtures";
+import { expect, field, openBreakdown, openItem, setFloat, test } from "./fixtures";
 
 /** No accessibility violations that axe can detect (WCAG 2.2 A and AA). */
 async function expectAccessible(page: Page) {
@@ -35,11 +35,16 @@ for (const colorScheme of ["light", "dark"] as const) {
       await field(page, "€50 quantity").fill("3");
       await field(page, "€5 total").fill("3"); // less than one note
       await field(page, "€2 weight in grams").fill("90"); // between ten and eleven coins
-      await field(page, "Float target (€)").fill("75");
+      await setFloat(page, "75");
       // Both rows now say what is wrong with them, and the float cannot be made.
       await expect(page.getByRole("alert")).toHaveCount(2);
       await expect(page.getByText(/cannot make a float/)).toBeVisible();
-      await page.getByRole("button", { name: /Float breakdown/ }).click();
+      await openBreakdown(page, "Float breakdown");
+      await expectAccessible(page);
+
+      // The float being changed.
+      await page.getByRole("button", { name: /^Float .*: change$/ }).click();
+      await expect(page.getByRole("dialog", { name: "Float" })).toBeVisible();
       await expectAccessible(page);
     });
 
@@ -50,10 +55,12 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
-    test("counting a safe", async ({ page }) => {
-      await openItem(page, "Office", "Safes");
+    test("counting a safe, and its totals", async ({ page }) => {
+      await openItem(page, "Safe 1", "Safes");
       await field(page, "€2 rolls").fill("4");
       await field(page, "Other item 1 name").fill("Vouchers");
+      await expectAccessible(page);
+      await openBreakdown(page, "Totals");
       await expectAccessible(page);
     });
 

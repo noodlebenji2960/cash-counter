@@ -18,6 +18,21 @@ async function open(name: string, tab?: "Safes") {
 
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 
+/** Open a breakdown from the bar at the foot of the screen; its table is then the one shown. */
+async function openBreakdown(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+  await user.click(screen.getByRole("button", { name }));
+  return screen.getByRole("table");
+}
+
+/** Open the till's float from the top of its screen, and set it. */
+async function setFloatTo(user: ReturnType<typeof userEvent.setup>, text: string) {
+  await user.click(screen.getByRole("button", { name: /^Float .*: change$/ }));
+  const float = field("Float of Till 1 (€)");
+  await user.clear(float);
+  await user.type(float, text);
+  return float;
+}
+
 describe("list of tills", () => {
   it("shows each till with its total, float and amount to bank", () => {
     setTillRow("till-1", "5000", { qty: 3 });
@@ -57,7 +72,7 @@ describe("list of tills", () => {
     expect(document.title).toBe("Tills · Cash Counter");
     await user.click(screen.getByRole("link", { name: "Safes" }));
     expect(document.title).toBe("Safes · Cash Counter");
-    await user.click(screen.getByRole("link", { name: /Office/ }));
+    await user.click(screen.getByRole("link", { name: /Safe 1/ }));
     expect(document.title).toBe("Safes · Cash Counter");
   });
 });
@@ -75,7 +90,7 @@ describe("counting a till", () => {
     expect(screen.getByTestId("to-bank")).toHaveTextContent("€154.00");
 
     // 154 to bank: three 50s, no 20 fits, two 2-euro coins
-    const bank = screen.getByRole("table");
+    const bank = await openBreakdown(user, /Bank breakdown/);
     expect(within(bank).getByRole("row", { name: /€50 × 3 €150.00/ })).toBeInTheDocument();
     expect(within(bank).getByRole("row", { name: /Total €154.00/ })).toBeInTheDocument();
 
@@ -187,9 +202,8 @@ describe("counting a till", () => {
     await user.type(field("€50 quantity"), "3"); // 150: bank 50, float 100
     expect(screen.queryByText(/cannot make a float/)).not.toBeInTheDocument();
 
-    const float = field("Float target (€)");
-    await user.clear(float);
-    await user.type(float, "75"); // not possible with 50s
+    await setFloatTo(user, "75"); // not possible with 50s
+    await user.click(screen.getByRole("button", { name: "Done" }));
     expect(
       screen.getByText(
         "These notes and coins cannot make a float of exactly €75.00. The nearest is €100.00, €25.00 over.",
@@ -198,9 +212,11 @@ describe("counting a till", () => {
     expect(cashupStore.get().floats["till-1"]).toBe(7500);
 
     // A float they can make ends the warning.
-    await user.clear(float);
-    await user.type(float, "50");
+    await setFloatTo(user, "50");
+    await user.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.queryByText(/cannot make a float/)).not.toBeInTheDocument();
+    // The top of the screen shows the new float.
+    expect(screen.getByRole("button", { name: /^Float .*: change$/ })).toHaveTextContent("€50.00");
   });
 
   it("finds a float that banking the largest notes first would miss", async () => {
@@ -211,31 +227,74 @@ describe("counting a till", () => {
 
     expect(screen.queryByText(/cannot make a float/)).not.toBeInTheDocument();
     expect(screen.getByTestId("to-bank")).toHaveTextContent("€60.00");
-    const bank = screen.getByRole("table");
+    const bank = await openBreakdown(user, /Bank breakdown/);
     expect(within(bank).getByRole("row", { name: /€20 × 3 €60.00/ })).toBeInTheDocument();
   });
 
-  it("accepts a float with decimals", async () => {
+  it("changes the float from the top of the screen, with decimals, and Enter ends it", async () => {
     const user = await open("Till 1");
-    const float = field("Float target (€)");
-    await user.clear(float);
-    await user.type(float, "100.50");
+    const float = await setFloatTo(user, "100.50");
     expect(float).toHaveValue("100.50");
     expect(cashupStore.get().floats["till-1"]).toBe(10050);
+
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("dialog", { name: "Float" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Float .*: change$/ })).toHaveTextContent("€100.50");
   });
 
-  it("folds the breakdowns away and back", async () => {
+  it("keeps the breakdowns at the foot of the screen, one open at a time", async () => {
     const user = await open("Till 1");
     await user.type(field("€50 quantity"), "3");
 
-    // The float breakdown starts folded and shows its sum in the heading.
-    const floatToggle = screen.getByRole("button", { name: /Float breakdown/ });
-    expect(floatToggle).toHaveAttribute("aria-expanded", "false");
-    expect(floatToggle).toHaveTextContent("(€100.00)");
+    const floatTab = screen.getByRole("button", { name: /Float breakdown/ });
+    const bankTab = screen.getByRole("button", { name: /Bank breakdown/ });
+    expect(floatTab).toHaveAttribute("aria-expanded", "false");
+    expect(floatTab).toHaveTextContent("€100.00");
+    expect(bankTab).toHaveTextContent("€50.00");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
 
-    await user.click(floatToggle);
-    expect(floatToggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getAllByRole("table")).toHaveLength(2);
+    await user.click(floatTab);
+    expect(floatTab).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("region", { name: "Float breakdown" })).toHaveTextContent("€100.00");
+
+    // Opening the other one closes the first.
+    await user.click(bankTab);
+    expect(floatTab).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(screen.getByRole("region", { name: "Bank breakdown" })).toBeInTheDocument();
+
+    // Escape folds it away again.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("shows the notes and the coins as two views", async () => {
+    const user = await open("Till 1");
+    const notes = screen.getByRole("tab", { name: "Notes" });
+    const coins = screen.getByRole("tab", { name: "Coins" });
+    expect(notes).toHaveAttribute("aria-selected", "true");
+    expect(
+      within(screen.getByRole("tabpanel", { name: "Notes" })).queryByLabelText("€2 quantity"),
+    ).toBeNull();
+    expect(
+      within(screen.getByRole("tabpanel", { name: "Coins" })).getByLabelText("€2 quantity"),
+    ).toBeInTheDocument();
+
+    await user.click(coins);
+    expect(coins).toHaveAttribute("aria-selected", "true");
+    expect(notes).toHaveAttribute("aria-selected", "false");
+
+    // The arrow keys move between them too.
+    await user.keyboard("{ArrowLeft}");
+    expect(notes).toHaveAttribute("aria-selected", "true");
+    expect(notes).toHaveFocus();
+  });
+
+  it("lets the clear button be pressed only when there is something to clear", async () => {
+    const user = await open("Till 1");
+    expect(screen.getByRole("button", { name: "Clear all" })).toBeDisabled();
+    await user.type(field("€50 quantity"), "3");
+    expect(screen.getByRole("button", { name: "Clear all" })).toBeEnabled();
   });
 
   describe("by weight", () => {
@@ -254,7 +313,8 @@ describe("counting a till", () => {
       await user.type(field("€2 weight in grams"), "85"); // 10 coins of 8.5 g
       expect(field("€2 quantity")).toHaveValue("10");
       expect(field("€2 total")).toHaveValue("20.00");
-      expect(field("€50 weight in grams")).toBeDisabled();
+      // Notes are not weighed: their view has no weight column at all.
+      expect(screen.queryByLabelText("€50 weight in grams")).not.toBeInTheDocument();
       expect(settingsStore.get().showWeight).toBe(true);
     });
 
@@ -335,7 +395,7 @@ describe("counting a till", () => {
 
 describe("counting a safe", () => {
   it("adds up rolls, loose pieces and other items", async () => {
-    const user = await open("Office", "Safes");
+    const user = await open("Safe 1", "Safes");
 
     await user.type(field("€2 rolls"), "4"); // 4 × 25 × 2.00 = 200.00
     await user.type(field("€0.50 loose"), "13"); // 6.50
@@ -343,11 +403,22 @@ describe("counting a safe", () => {
     await user.type(field("Other item 1 name"), "Vouchers");
     await user.type(field("Other item 1 value"), "35.5");
 
-    expect(screen.getByRole("row", { name: /€2 .*€200.00/ })).toBeInTheDocument();
+    // Each row shows what it comes to, and the top of the screen the whole safe.
+    expect(field("€2 rolls").closest(".row")).toHaveTextContent("€200.00");
     expect(screen.getByTestId("grand-total")).toHaveTextContent("€542.00");
-    expect(screen.getByText("Total loose bills").closest("div")).toHaveTextContent("€300.00");
-    expect(screen.getByText("Total loose coins").closest("div")).toHaveTextContent("€6.50");
-    expect(screen.getByText("Total other items").closest("div")).toHaveTextContent("€35.50");
+
+    // The totals wait at the foot of the screen.
+    await user.click(screen.getByRole("button", { name: /Totals/ }));
+    const totals = screen.getByRole("region", { name: "Totals" });
+    expect(within(totals).getByText("Total loose bills").closest("div")).toHaveTextContent(
+      "€300.00",
+    );
+    expect(within(totals).getByText("Coins in rolls").closest("div")).toHaveTextContent("€200.00");
+    expect(within(totals).getByText("Total loose coins").closest("div")).toHaveTextContent("€6.50");
+    expect(within(totals).getByText("Total other items").closest("div")).toHaveTextContent(
+      "€35.50",
+    );
+    await user.click(screen.getByRole("button", { name: /Totals/ }));
 
     // Notes are never rolled.
     expect(screen.queryByLabelText("€20 rolls")).not.toBeInTheDocument();
@@ -363,14 +434,14 @@ describe("counting a safe", () => {
   });
 
   it("says how many coins a roll holds, in plain sight and to screen readers", async () => {
-    await open("Office", "Safes");
+    await open("Safe 1", "Safes");
     expect(screen.getByText("× 25", { selector: "#safe-200-roll *" })).toBeInTheDocument();
     expect(field("€2 rolls")).toHaveAccessibleDescription("25 per roll");
     expect(field("€0.05 rolls")).toHaveAccessibleDescription("50 per roll");
   });
 
   it("moves down the column with Enter", async () => {
-    const user = await open("Office", "Safes");
+    const user = await open("Safe 1", "Safes");
     await user.click(field("€2 rolls"));
     await user.keyboard("4{Enter}");
     expect(field("€1 rolls")).toHaveFocus();
@@ -381,7 +452,7 @@ describe("counting a safe", () => {
   });
 
   it("keeps the typed-in row in place while it becomes an item", async () => {
-    const user = await open("Office", "Safes");
+    const user = await open("Safe 1", "Safes");
     const name = field("Other item 1 name");
     await user.type(name, "Cheque");
     expect(name).toHaveFocus();
@@ -389,7 +460,7 @@ describe("counting a safe", () => {
   });
 
   it("removes an other item after asking", async () => {
-    const user = await open("Office", "Safes");
+    const user = await open("Safe 1", "Safes");
     expect(screen.getByText("No other items added.")).toBeInTheDocument();
 
     await user.type(field("Other item 1 name"), "Vouchers");
@@ -402,7 +473,7 @@ describe("counting a safe", () => {
   });
 
   it("clears everything after asking, the same way a till does", async () => {
-    const user = await open("Office", "Safes");
+    const user = await open("Safe 1", "Safes");
     await user.type(field("€2 rolls"), "4");
     await user.type(field("Other item 1 name"), "Vouchers");
 
@@ -410,7 +481,7 @@ describe("counting a safe", () => {
     await user.click(screen.getByRole("button", { name: "Clear all" }));
     const question = screen.getByRole("dialog", { name: "Clear all" });
     expect(question).toHaveTextContent(
-      "Clear everything counted in Office? This cannot be undone.",
+      "Clear everything counted in Safe 1? This cannot be undone.",
     );
     await user.click(within(question).getByRole("button", { name: "Clear all" }));
 
@@ -419,10 +490,10 @@ describe("counting a safe", () => {
   });
 
   it("shows the safe's total in the list", async () => {
-    const user = await open("Office", "Safes");
+    const user = await open("Safe 1", "Safes");
     await user.type(field("€2 rolls"), "1");
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(await screen.findByRole("link", { name: /Office/ })).toHaveTextContent("€50.00");
+    expect(await screen.findByRole("link", { name: /Safe 1/ })).toHaveTextContent("€50.00");
   });
 });
 
@@ -483,7 +554,7 @@ describe("settings", () => {
 
     expect(configStore.get().tills[0]?.name).toBe("Front");
     // The field is gone and the pencil is back, with the keyboard on it.
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Name of/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rename Front" })).toHaveFocus();
   });
 
@@ -493,7 +564,7 @@ describe("settings", () => {
     await user.type(screen.getByLabelText("Name of Till 1"), " and a half{Escape}");
 
     expect(configStore.get().tills[0]?.name).toBe("Till 1");
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Name of/)).not.toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
   });
 
@@ -512,12 +583,12 @@ describe("settings", () => {
     await user.click(screen.getByRole("button", { name: "Add safe" }));
 
     expect(configStore.get().tills[0]?.name).toBe("Till 1!");
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Name of/)).not.toBeInTheDocument();
   });
 
   it("cannot remove the only safe", async () => {
     await openSettings();
-    expect(screen.getByRole("button", { name: "Remove Office" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Remove Safe 1" })).toBeDisabled();
   });
 
   it("switches language, and the tills nobody has renamed follow", async () => {
@@ -736,7 +807,7 @@ describe("history", () => {
         { timestamp: at, cents: 125050 },
       ],
     });
-    const user = await open("Office", "Safes");
+    const user = await open("Safe 1", "Safes");
     await user.click(screen.getByRole("button", { name: "More options" }));
     await user.click(screen.getByRole("button", { name: "View history" }));
 

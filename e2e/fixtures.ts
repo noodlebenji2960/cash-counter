@@ -82,6 +82,23 @@ export async function press(
 /** Wait until no sheet is open: while one slides away, the page behind cannot be typed in. */
 export const sheetsClosed = (page: Page) => expect(page.locator("dialog[open]")).toHaveCount(0);
 
+/** Set a till's float from the figure at the top of its screen. */
+export async function setFloat(page: Page, amount: string) {
+  await page.getByRole("button", { name: /^Float .*: change$/ }).click();
+  await page.getByRole("dialog", { name: "Float" }).getByRole("textbox").fill(amount);
+  await page.getByRole("dialog", { name: "Float" }).getByRole("button", { name: "Done" }).click();
+  await sheetsClosed(page);
+}
+
+/** Open one of the breakdowns waiting at the foot of the screen. */
+export async function openBreakdown(
+  page: Page,
+  name: "Float breakdown" | "Bank breakdown" | "Totals",
+) {
+  await page.getByRole("button", { name: new RegExp(name) }).click();
+  return page.getByRole("region", { name });
+}
+
 /** What the page has queued for Google's tag, as plain arrays. */
 export const queued = (page: Page) =>
   page.evaluate(() =>

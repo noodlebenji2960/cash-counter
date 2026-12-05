@@ -5,6 +5,7 @@ import {
   digitsOnly,
   moneyOnly,
   parseCents,
+  fieldAmount,
   parseQty,
   plainAmount,
 } from "./money";
@@ -81,6 +82,14 @@ describe("parseCents", () => {
     expect(parseCents("")).toBe(0);
     expect(parseCents("abc")).toBe(0);
     expect(parseCents(".")).toBe(0);
+  });
+});
+
+describe("fieldAmount", () => {
+  it("leaves the decimals off a whole amount, and writes the rest in full", () => {
+    expect(fieldAmount(10000)).toBe("100");
+    expect(fieldAmount(7550)).toBe("75.50");
+    expect(fieldAmount(5)).toBe("0.05");
   });
 });
 

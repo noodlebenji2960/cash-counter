@@ -1,16 +1,18 @@
-/* A flat sheet with square corners: it rises from the bottom on phones and is a centred
-   block on wider screens. A bar of the accent colour marks its top edge. */
+/*
+ * On a phone, a page of its own in the manner of a Windows phone: it fills the screen, it
+ * opens with the app's name in small capitals over a large light title, and its buttons sit
+ * across the bottom. On a wider screen it is a flat block in the middle, under an accent bar.
+ */
 
 .dialog {
   width: 100%;
-  max-width: 600px;
-  max-height: 92vh;
-  max-height: 92dvh;
-  margin: auto auto 0;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
   padding: 0;
   border: 0;
-  border-top: 4px solid var(--accent);
-  background: var(--sheet);
+  background: var(--bg);
   color: var(--text);
 }
 
@@ -20,9 +22,10 @@
   background: rgb(0 0 0 / 0.6);
 }
 
-/* In: the sheet rises while the page dims. Out: the same, backwards, a little faster. */
+/* In: the page swings round from its left edge like a turnstile. Out: it swings on, away. */
 .dialog[open] {
-  animation: sheet-in var(--dur-slow) var(--ease-out);
+  transform-origin: left center;
+  animation: turnstile-in var(--dur-slow) var(--ease-out);
 }
 
 .dialog[open]::backdrop {
@@ -30,24 +33,24 @@
 }
 
 .dialog--leaving[open] {
-  animation: sheet-out var(--dur-exit) var(--ease-in) forwards;
+  animation: turnstile-out var(--dur-exit) var(--ease-in) forwards;
 }
 
 .dialog--leaving[open]::backdrop {
   animation: backdrop-out 180ms ease-in forwards;
 }
 
-@keyframes sheet-in {
+@keyframes turnstile-in {
   from {
     opacity: 0;
-    transform: translateY(48px);
+    transform: perspective(1200px) rotateY(-70deg);
   }
 }
 
-@keyframes sheet-out {
+@keyframes turnstile-out {
   to {
     opacity: 0;
-    transform: translateY(48px);
+    transform: perspective(1200px) rotateY(70deg);
   }
 }
 
@@ -60,54 +63,95 @@
 .dialog__panel {
   display: flex;
   flex-direction: column;
-  max-height: calc(92vh - 4px);
-  max-height: calc(92dvh - 4px);
-  /* Clear of the home bar on phones without a button. */
-  padding-bottom: env(safe-area-inset-bottom);
+  height: 100%;
+  /* Clear of the notch, the status bar and the home bar. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
 }
 
 .dialog__header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-2) var(--space-2) var(--space-4);
+  padding: var(--space-4) var(--space-2) var(--space-3) var(--space-4);
 }
 
+.dialog__heading {
+  min-width: 0;
+}
+
+.dialog__app {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+/* The title in large light lowercase, as a page on a Windows phone. */
 .dialog__title {
-  font-size: var(--text-xl);
+  overflow-wrap: anywhere;
+  font-size: var(--text-hero);
   font-weight: var(--light);
-  line-height: 1.2;
+  line-height: 1.05;
+  text-transform: lowercase;
 }
 
 .dialog__body {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-5);
   padding: var(--space-2) var(--space-4) var(--space-4);
   overflow-y: auto;
-  /* Reaching the end of the sheet must not start scrolling the page behind it. */
+  /* Reaching the end of the page must not start scrolling the one behind it. */
   overscroll-behavior: contain;
 }
 
+/* The buttons across the bottom, side by side and the same width, like an app bar. */
 .dialog__footer {
-  display: flex;
-  justify-content: flex-end;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
+  background: var(--surface);
 }
 
-.dialog__footer .button {
-  flex: 1;
+/* A label over a field, in a dialog. */
+.dialog__body .field {
+  display: grid;
+  gap: var(--space-2);
 }
 
 @media (min-width: 640px) {
   .dialog {
+    width: 100%;
+    max-width: 600px;
+    height: auto;
+    max-height: 92vh;
+    max-height: 92dvh;
     margin: auto;
+    border-top: 4px solid var(--accent);
+    background: var(--sheet);
+  }
+
+  .dialog__panel {
+    height: auto;
+    max-height: calc(92vh - 4px);
+    max-height: calc(92dvh - 4px);
+    padding: 0;
+  }
+
+  .dialog__title {
+    font-size: var(--text-2xl);
+  }
+
+  .dialog__footer {
+    display: flex;
+    justify-content: flex-end;
+    background: none;
   }
 
   .dialog__footer .button {
-    flex: none;
     min-width: 128px;
   }
 }

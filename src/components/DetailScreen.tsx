@@ -2,6 +2,8 @@ import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDateTime } from "../domain/format";
+import { isFilledOther } from "../domain/safe";
+import type { SafeCount, TillCount } from "../domain/types";
 import type { ScreenType } from "../domain/types";
 import { useLocale } from "../i18n/useLocale";
 import {
@@ -17,6 +19,7 @@ import { useStore } from "../state/persistentStore";
 import { goBack, navigate } from "../state/route";
 import { DEFAULT_FLOAT, cashupStore, configStore, settingsStore } from "../state/stores";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { FloatDialog } from "./FloatDialog";
 import { MoreIcon } from "./MoreIcon";
 import { OptionsDialog } from "./OptionsDialog";
 import { SafeCounter } from "./SafeCounter";
@@ -28,6 +31,18 @@ type Props = {
   id: string;
 };
 
+/** Whether there is anything to clear: a figure in a row, or an item with a name or value. */
+function hasCount(count: TillCount | SafeCount | undefined): boolean {
+  if (!count) return false;
+  const rows = Object.values(count.rows).some(
+    (row) =>
+      ("qty" in row &&
+        (row.qty > 0 || row.typedTotal !== undefined || row.typedWeight !== undefined)) ||
+      ("rolls" in row && (row.rolls > 0 || row.loose > 0)),
+  );
+  return rows || ("others" in count && count.others.some(isFilledOther));
+}
+
 /** One till or safe: its count, with clear and "more options" in the header. */
 export function DetailScreen({ screen, id }: Props) {
   const { t } = useTranslation();
@@ -37,6 +52,7 @@ export function DetailScreen({ screen, id }: Props) {
   const settings = useStore(settingsStore);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [floatOpen, setFloatOpen] = useState(false);
 
   const isTill = screen === "tills";
   const item = config[screen].find((candidate) => candidate.id === id);
@@ -47,7 +63,9 @@ export function DetailScreen({ screen, id }: Props) {
   }, [item, screen]);
   if (!item) return null;
 
-  const lastUpdated = (isTill ? cashup.tills[id] : cashup.safes[id])?.lastUpdated;
+  const count = isTill ? cashup.tills[id] : cashup.safes[id];
+  const lastUpdated = count?.lastUpdated;
+  const float = cashup.floats[id] ?? DEFAULT_FLOAT;
 
   return (
     <>
@@ -64,6 +82,8 @@ export function DetailScreen({ screen, id }: Props) {
           type="button"
           className="icon-button"
           aria-label={t("clearAll")}
+          // Nothing counted, nothing to clear.
+          disabled={!hasCount(count)}
           onClick={() => setConfirmingClear(true)}
         >
           <Trash2 aria-hidden="true" />
@@ -81,11 +101,11 @@ export function DetailScreen({ screen, id }: Props) {
       {isTill ? (
         <TillCounter
           rows={cashup.tills[id]?.rows ?? {}}
-          float={cashup.floats[id] ?? DEFAULT_FLOAT}
+          float={float}
           showWeight={settings.showWeight}
           autoScroll={settings.autoScroll}
           onRowChange={(key, row) => setTillRow(id, key, row)}
-          onFloatChange={(cents) => setFloat(id, cents)}
+          onEditFloat={() => setFloatOpen(true)}
         />
       ) : (
         <SafeCounter
@@ -108,6 +128,16 @@ export function DetailScreen({ screen, id }: Props) {
           setConfirmingClear(false);
         }}
       />
+
+      {isTill && (
+        <FloatDialog
+          open={floatOpen}
+          tillName={item.name}
+          float={float}
+          onChange={(cents) => setFloat(id, cents)}
+          onClose={() => setFloatOpen(false)}
+        />
+      )}
 
       <OptionsDialog
         open={optionsOpen}

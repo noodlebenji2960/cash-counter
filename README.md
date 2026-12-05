@@ -8,9 +8,12 @@ amount to bank. A web app that installs on a phone and works without a connectio
 ## What it does
 
 - **Tills.** Type a quantity, a total or (for coins) a weight for each euro note and coin; the
-  other two follow. A weight counts as the nearest whole number of coins. The total stays in
-  view while the rows scroll, and a figure that cannot be right (a total that is not a whole
-  number of pieces, a weight between two counts) is explained in words once it has been typed.
+  other two follow. A weight counts as the nearest whole number of coins. A figure that
+  cannot be right (a total that is not a whole number of pieces, a weight between two
+  counts) is explained in words once it has been typed.
+- **Little scrolling.** A till or a safe is one screen: the totals (and a till's float, which
+  a tap changes) stay at the top, the notes and the coins are two views side by side in the
+  middle (swipe, or tap their names), and the breakdowns wait at the foot of the screen.
 - **Float and banking.** Each till is split into the float it keeps and the amount to bank,
   listing the pieces of each: the bank gets the large pieces, the float keeps the change.
   When the pieces counted cannot make the float exactly, the app says what the nearest
@@ -19,8 +22,8 @@ amount to bank. A web app that installs on a phone and works without a connectio
   and value.
 - **History.** A chart and table of what the tills held from count to count, and the same
   for the safes. A point is added when something is counted, never when it is cleared.
-- **Your setup.** Add, rename and remove tills and safes; choose English or Spanish, and a
-  light or dark appearance.
+- **Your setup.** Add, rename and remove tills and safes, and set each till's float; choose
+  English or Spanish, a light or dark appearance, and an accent colour.
 - **Private, and yours to keep.** Everything you count stays in the browser's storage. There
   is no server and no account. Settings can save all of it to a file, load such a file (on
   another phone, or in the installed app) and delete everything.
@@ -32,10 +35,18 @@ amount to bank. A web app that installs on a phone and works without a connectio
 ## Look and feel
 
 Flat and square, in the manner of the Windows "Metro" design language: no rounded corners,
-no shadows, planes told apart by tone, one solid accent colour, tiles, and large light type.
+no shadows, planes told apart by tone, one solid accent colour (17 to choose from, the
+Windows Phone palette fitted so that white text on each stays readable), tiles, pivots, and
+large light type. On a phone every dialog is a page of its own, as on a Windows phone. Next
+to all that flatness, the notes and coins are real pictures of them.
+
 Everything moves: screens slide in from the side they were reached from, tiles arrive one
-after another, sheets rise and leave, totals swell when they change, the history line draws
-itself. People who ask their device for reduced motion get none of it.
+after another, dialogs swing in like a turnstile, totals swell when they change, the history
+line draws itself. People who ask their device for reduced motion get none of it.
+
+Only what is typed into a field and amounts of money can be selected like text; labels,
+buttons and everything else cannot, so a long press on a phone never lights up the screen.
+`src/styles/base.css` decides this in one place.
 
 `build/style.test.ts` keeps the look honest: a rounded corner or a drop shadow in any
 stylesheet, or a round shape in anything the app draws itself (notes and coins, the chart,
@@ -96,7 +107,9 @@ e2e/            Browser tests, including offline use, consent and accessibility
   place that turns cents into text. A till row holds the number of pieces counted, and its
   total, the till's total, the list and the history are all worked out from that number.
 - `src/domain/currency.ts` is the only file that knows about euros. Labels and amounts are
-  formatted by the browser's `Intl`, and the pictures of notes and coins are drawn in code.
+  formatted by the browser's `Intl`. The pictures of the notes and coins are in
+  `src/assets/denominations`, named after their value in cents (about 50 KB in all, and
+  cached for offline use).
 - What is stored has a version (`src/state/storageKeys.ts`). A new shape gets new keys and a
   step in `src/state/migrate.ts` that fills them from the old ones, which are left as they
   were. Whatever is read from storage or from a backup file goes through the same repairing

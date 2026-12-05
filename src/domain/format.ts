@@ -90,10 +90,3 @@ export function denominationLabel(d: Denomination, locale: string): string {
     maximumFractionDigits: whole ? 0 : 2,
   }).format(d.cents / 100);
 }
-
-/** The short text printed on the picture of a piece: "50" on a note, "2€" and "50c" on coins. */
-export function denominationFace(d: Denomination, locale: string): string {
-  if (d.kind === "note") return String(d.cents / 100);
-  if (d.cents >= 100) return `${d.cents / 100}${currencySymbol(locale)}`;
-  return `${d.cents}c`;
-}

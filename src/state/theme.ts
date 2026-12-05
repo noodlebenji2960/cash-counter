@@ -2,6 +2,7 @@
 
 import i18n, { resolveLanguage } from "../i18n";
 import type { Settings } from "../domain/types";
+import { accentColour } from "../styles/accents";
 import { duration } from "./motion";
 import { settingsStore } from "./stores";
 
@@ -47,6 +48,11 @@ function applyTheme(theme: Settings["theme"], animate: boolean): void {
   });
 }
 
+/** The chosen accent replaces the one in tokens.css; everything drawn in it follows. */
+function applyAccent(accent: Settings["accent"]): void {
+  document.documentElement.style.setProperty("--accent", accentColour(accent));
+}
+
 function applyLanguage(choice: Settings["language"]): void {
   const language = resolveLanguage(choice);
   if (i18n.language !== language) void i18n.changeLanguage(language);
@@ -58,6 +64,7 @@ export function syncSettingsToPage(): void {
   const apply = (animate: boolean) => {
     const settings = settingsStore.get();
     applyTheme(settings.theme, animate);
+    applyAccent(settings.accent);
     applyLanguage(settings.language);
   };
   apply(false);

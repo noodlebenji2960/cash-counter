@@ -17,6 +17,7 @@ import type {
   TillCount,
 } from "../domain/types";
 import i18n from "../i18n";
+import { DEFAULT_ACCENT, isAccent } from "../styles/accents";
 import { migrateStorage } from "./migrate";
 import { createPersistentStore } from "./persistentStore";
 import { storageKey } from "./storageKeys";
@@ -68,7 +69,7 @@ function mapRecord<T>(value: unknown, parse: (entry: unknown) => T | undefined):
 export function defaultConfig(): Config {
   return {
     tills: [1, 2, 3].map((n) => ({ id: `till-${n}`, name: i18n.t("tillName", { n }) })),
-    safes: [{ id: "safe-1", name: i18n.t("defaultSafeName") }],
+    safes: [{ id: "safe-1", name: i18n.t("safeName", { n: 1 }) }],
   };
 }
 
@@ -188,6 +189,7 @@ export function parseSettings(raw: unknown): Settings {
     showWeight: source.showWeight === true,
     autoScroll: source.autoScroll === true,
     theme: THEMES.find((theme) => theme === source.theme) ?? "system",
+    accent: isAccent(source.accent) ? source.accent : DEFAULT_ACCENT,
     language: typeof source.language === "string" ? source.language : null,
     analytics: typeof source.analytics === "boolean" ? source.analytics : null,
   };

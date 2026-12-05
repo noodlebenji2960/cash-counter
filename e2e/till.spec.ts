@@ -1,4 +1,13 @@
-import { expect, field, openItem, press, sheetsClosed, test } from "./fixtures";
+import {
+  expect,
+  field,
+  openBreakdown,
+  openItem,
+  press,
+  setFloat,
+  sheetsClosed,
+  test,
+} from "./fixtures";
 
 test.describe("counting a till", () => {
   test(
@@ -18,7 +27,7 @@ test.describe("counting a till", () => {
       await expect(page.getByTestId("to-bank")).toHaveText("€157.50");
 
       // 157.50 to bank with a float of 100
-      const bank = page.getByRole("table");
+      const bank = await openBreakdown(page, "Bank breakdown");
       await expect(bank.getByRole("row", { name: /€50 × 3 €150.00/ })).toBeVisible();
       await expect(bank.getByRole("row", { name: /Total €157.50/ })).toBeVisible();
       await expect(page.getByText(/cannot make a float/)).toBeHidden();
@@ -42,7 +51,7 @@ test.describe("counting a till", () => {
   }) => {
     await openItem(page, "Till 1");
     await field(page, "€50 quantity").fill("3");
-    await field(page, "Float target (€)").fill("75");
+    await setFloat(page, "75");
 
     await expect(
       page.getByText(
@@ -66,7 +75,7 @@ test.describe("counting a till", () => {
     await expect(page.getByText(/cannot make a float/)).toBeHidden();
     await expect(page.getByTestId("to-bank")).toHaveText("€60.00");
     await expect(
-      page.getByRole("table").getByRole("row", { name: /€20 × 3 €60.00/ }),
+      (await openBreakdown(page, "Bank breakdown")).getByRole("row", { name: /€20 × 3 €60.00/ }),
     ).toBeVisible();
   });
 
@@ -144,7 +153,8 @@ test.describe("counting a till", () => {
     await field(page, "€2 weight in grams").fill("85");
     await expect(field(page, "€2 quantity")).toHaveValue("10");
     await expect(field(page, "€2 total")).toHaveValue("20.00");
-    await expect(field(page, "€50 weight in grams")).toBeDisabled();
+    // Notes are not weighed: their view has no weight column.
+    await expect(field(page, "€50 weight in grams")).toHaveCount(0);
 
     // Seven 20c coins weigh 40.18 g; a scale that shows 40.1 still means seven.
     await field(page, "€0.20 weight in grams").fill("40.1");
@@ -190,30 +200,35 @@ test.describe("the total while counting", () => {
     await expect(page.getByTestId("total-cash")).toHaveText("€150.00");
   });
 
-  test("never covers the row being typed in", async ({ page, isMobile }) => {
-    test.skip(!isMobile, "only a phone has the strip across the top");
+  test("never hides the field being typed in under the summary or the dock", async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize({ width: isMobile ? 412 : 1280, height: 600 });
     await openItem(page, "Till 1");
     await page.getByRole("button", { name: "More options" }).click();
     await page.getByRole("switch", { name: "Enable auto scroll" }).check();
     await page.getByRole("button", { name: "Close" }).click();
     await sheetsClosed(page);
+    await page.getByRole("tab", { name: "Coins" }).click();
 
-    const quantity = field(page, "€5 quantity");
-    const strip = page.locator(".till__total");
-    /** How far the row's field is below the strip, in pixels. */
-    const gap = async () => {
-      const above = (await strip.boundingBox())!;
-      const row = (await quantity.boundingBox())!;
-      return Math.round(row.y - (above.y + above.height));
-    };
-
-    await quantity.tap();
-    // The row is brought up the screen until it is just below the strip…
-    await expect.poll(gap).toBeLessThan(40);
-    // …and stops there, with the strip at the very top.
-    await page.waitForTimeout(500);
-    expect(await gap()).toBeGreaterThanOrEqual(0);
-    expect((await strip.boundingBox())!.y).toBeLessThan(1);
+    const summary = page.locator(".count__summary");
+    const dock = page.locator(".dock__bar");
+    for (const label of ["€0.01 quantity", "€2 quantity", "€0.05 total"]) {
+      const input = field(page, label);
+      await press(input, isMobile);
+      await expect
+        .poll(
+          async () => {
+            const top = (await summary.boundingBox())!;
+            const bottom = (await dock.boundingBox())!;
+            const box = (await input.boundingBox())!;
+            return box.y >= top.y + top.height - 1 && box.y + box.height <= bottom.y + 1;
+          },
+          { message: `${label} is in the clear` },
+        )
+        .toBe(true);
+    }
   });
 });
 

@@ -1,7 +1,7 @@
 {
   "name": "cash-counter",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Count tills and safes by denomination, and split each till into float and banking. Works offline; data stays in the browser.",
   "author": {
     "name": "noodlebenji",
