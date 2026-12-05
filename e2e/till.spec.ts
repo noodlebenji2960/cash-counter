@@ -174,13 +174,13 @@ test.describe("counting a till", () => {
 
     await page.getByRole("button", { name: "Clear all" }).click();
     const question = page.getByRole("dialog", { name: "Clear all" });
-    await expect(question).toContainText("Clear everything counted in Till 1?");
+    await expect(question).toContainText("Clear what has been counted?");
     await question.getByRole("button", { name: "Cancel" }).click();
     await expect(field(page, "€50 quantity")).toHaveValue("3");
     await sheetsClosed(page);
 
     await page.getByRole("button", { name: "Clear all" }).click();
-    await question.getByRole("button", { name: "Clear all" }).click();
+    await question.getByRole("button", { name: "Only Till 1" }).click();
     await expect(field(page, "€50 quantity")).toHaveValue("");
     await expect(page.getByTestId("total-cash")).toHaveText("€0.00");
     await sheetsClosed(page);

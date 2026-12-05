@@ -1,0 +1,38 @@
+/*
+ * Selawik: Microsoft's open-licence stand-in for Segoe UI, the type of Windows Phone, drawn
+ * to the same shapes and spacing (licence: src/assets/fonts/OFL.txt). Windows uses its own
+ * Segoe UI first (tokens.css); every other device gets this. Bundled, so it works offline,
+ * and shown in the system's type until it has loaded.
+ */
+
+@font-face {
+  font-family: Selawik;
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("../assets/fonts/selawik-light.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Selawik;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/selawik-regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Selawik;
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../assets/fonts/selawik-semibold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Selawik;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../assets/fonts/selawik-bold.woff2") format("woff2");
+}

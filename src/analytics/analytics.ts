@@ -49,7 +49,7 @@ export const errorName = (error: Error): ErrorName =>
  * add new events here, never free text.
  */
 export type AnalyticsEvent =
-  | { name: "count_cleared"; params: { kind: "till" | "safe" } }
+  | { name: "count_cleared"; params: { kind: "till" | "safe"; scope: "one" | "all" } }
   | { name: "item_added"; params: { kind: "till" | "safe" } }
   | { name: "item_removed"; params: { kind: "till" | "safe" } }
   | { name: "setting_changed"; params: { setting: "language"; value: Language | "auto" } }

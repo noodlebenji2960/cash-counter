@@ -97,7 +97,7 @@ export function setFloat(tillId: string, cents: Cents): void {
 }
 
 export function clearTill(tillId: string): void {
-  track({ name: "count_cleared", params: { kind: "till" } });
+  track({ name: "count_cleared", params: { kind: "till", scope: "one" } });
   cashupStore.set((prev) => ({
     ...prev,
     tills: { ...prev.tills, [tillId]: { rows: {}, lastUpdated: Date.now() } },
@@ -105,10 +105,34 @@ export function clearTill(tillId: string): void {
 }
 
 export function clearSafe(safeId: string): void {
-  track({ name: "count_cleared", params: { kind: "safe" } });
+  track({ name: "count_cleared", params: { kind: "safe", scope: "one" } });
   cashupStore.set((prev) => ({
     ...prev,
     safes: { ...prev.safes, [safeId]: { ...emptySafe(), lastUpdated: Date.now() } },
+  }));
+}
+
+/** Clear every till at once: the end of a day's counting. */
+export function clearAllTills(): void {
+  track({ name: "count_cleared", params: { kind: "till", scope: "all" } });
+  const now = Date.now();
+  cashupStore.set((prev) => ({
+    ...prev,
+    tills: Object.fromEntries(
+      configStore.get().tills.map((till) => [till.id, { rows: {}, lastUpdated: now }]),
+    ),
+  }));
+}
+
+/** Clear every safe at once. */
+export function clearAllSafes(): void {
+  track({ name: "count_cleared", params: { kind: "safe", scope: "all" } });
+  const now = Date.now();
+  cashupStore.set((prev) => ({
+    ...prev,
+    safes: Object.fromEntries(
+      configStore.get().safes.map((safe) => [safe.id, { ...emptySafe(), lastUpdated: now }]),
+    ),
   }));
 }
 

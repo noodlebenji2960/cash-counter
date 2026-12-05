@@ -277,6 +277,28 @@ describe("counting a till", () => {
     expect(coins).toHaveFocus();
   });
 
+  it("puts every till in the header as a tab, and moves between them", async () => {
+    const user = await open("Till 1");
+    const tabs = screen.getByRole("navigation", { name: "Tills" });
+    expect(
+      within(tabs)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Till 1", "Till 2", "Till 3"]);
+    expect(within(tabs).getByRole("link", { name: "Till 1" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await user.click(within(tabs).getByRole("link", { name: "Till 3" }));
+    expect(window.location.hash).toBe("#/tills/till-3");
+    expect(screen.getByRole("heading", { level: 1, name: "Till 3" })).toBeInTheDocument();
+    // The trash is the last button, with "more options" before it.
+    const buttons = screen
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label"));
+    expect(buttons.indexOf("More options") + 1).toBe(buttons.indexOf("Clear all"));
+  });
+
   it("lets the clear button be pressed only when there is something to clear", async () => {
     const user = await open("Till 1");
     expect(screen.getByRole("button", { name: "Clear all" })).toBeDisabled();
@@ -336,28 +358,37 @@ describe("counting a till", () => {
     });
   });
 
-  it("clears the till only after asking", async () => {
+  it("clears only this till, or every till, after asking", async () => {
+    setTillRow("till-2", "5000", { qty: 1 });
     const user = await open("Till 1");
     await user.type(field("€50 quantity"), "3");
 
     await user.click(screen.getByRole("button", { name: "Clear all" }));
     const question = screen.getByRole("dialog", { name: "Clear all" });
-    expect(question).toHaveTextContent(
-      "Clear everything counted in Till 1? This cannot be undone.",
-    );
+    expect(question).toHaveTextContent("Clear what has been counted? This cannot be undone.");
     await user.click(within(question).getByRole("button", { name: "Cancel" }));
     expect(field("€50 quantity")).toHaveValue("3");
 
+    // Only this till: the others keep their count.
     await user.click(screen.getByRole("button", { name: "Clear all" }));
     await user.click(
       within(screen.getByRole("dialog", { name: "Clear all" })).getByRole("button", {
-        name: "Clear all",
+        name: "Only Till 1",
       }),
     );
     expect(field("€50 quantity")).toHaveValue("");
     expect(screen.getByTestId("total-cash")).toHaveTextContent("€0.00");
+    expect(cashupStore.get().tills["till-2"]?.rows["5000"]).toEqual({ qty: 1 });
     // The count that was just cleared stays in the history.
     expect(historyStore.get().tills["till-1"]?.map((point) => point.pieces["5000"])).toEqual([3]);
+
+    // Now this one is empty: only "all tills" is left to do.
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    const again = screen.getByRole("dialog", { name: "Clear all" });
+    expect(within(again).getByRole("button", { name: "Only Till 1" })).toBeDisabled();
+    await user.click(within(again).getByRole("button", { name: "All tills" }));
+    expect(cashupStore.get().tills["till-2"]?.rows).toEqual({});
+    expect(screen.getByRole("button", { name: "Clear all" })).toBeDisabled();
   });
 
   it("goes back to the list", async () => {
@@ -468,10 +499,8 @@ describe("counting a safe", () => {
     // One way to clear, in the header, as on a till.
     await user.click(screen.getByRole("button", { name: "Clear all" }));
     const question = screen.getByRole("dialog", { name: "Clear all" });
-    expect(question).toHaveTextContent(
-      "Clear everything counted in Safe 1? This cannot be undone.",
-    );
-    await user.click(within(question).getByRole("button", { name: "Clear all" }));
+    expect(within(question).getByRole("button", { name: "All safes" })).toBeEnabled();
+    await user.click(within(question).getByRole("button", { name: "Only Safe 1" }));
 
     expect(field("€2 rolls")).toHaveValue("");
     expect(screen.getByTestId("grand-total")).toHaveTextContent("€0.00");

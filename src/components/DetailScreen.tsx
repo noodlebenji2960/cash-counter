@@ -1,12 +1,12 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatDateTime } from "../domain/format";
 import { isFilledOther } from "../domain/safe";
 import type { SafeCount, TillCount } from "../domain/types";
 import type { ScreenType } from "../domain/types";
-import { useLocale } from "../i18n/useLocale";
 import {
+  clearAllSafes,
+  clearAllTills,
   clearSafe,
   clearTill,
   setSafeOthers,
@@ -17,7 +17,8 @@ import {
 import { useStore } from "../state/persistentStore";
 import { goBack, navigate } from "../state/route";
 import { DEFAULT_FLOAT, cashupStore, configStore, settingsStore } from "../state/stores";
-import { ConfirmDialog } from "./ConfirmDialog";
+import "./DetailScreen.css";
+import { Dialog } from "./Dialog";
 import { MoreIcon } from "./MoreIcon";
 import { OptionsDialog } from "./OptionsDialog";
 import { SafeCounter } from "./SafeCounter";
@@ -44,7 +45,6 @@ function hasCount(count: TillCount | SafeCount | undefined): boolean {
 /** One till or safe: its count, with clear and "more options" in the header. */
 export function DetailScreen({ screen, id }: Props) {
   const { t } = useTranslation();
-  const locale = useLocale();
   const config = useStore(configStore);
   const cashup = useStore(cashupStore);
   const settings = useStore(settingsStore);
@@ -61,30 +61,25 @@ export function DetailScreen({ screen, id }: Props) {
   if (!item) return null;
 
   const count = isTill ? cashup.tills[id] : cashup.safes[id];
-  const lastUpdated = count?.lastUpdated;
+  const counts = isTill ? cashup.tills : cashup.safes;
+  const anyCounted = config[screen].some((each) => hasCount(counts[each.id]));
   const float = cashup.floats[id] ?? DEFAULT_FLOAT;
 
   return (
     <>
       <ScreenHeader
         title={item.name}
-        subtitle={
-          lastUpdated
-            ? t("updated", { date: formatDateTime(lastUpdated, locale) })
-            : t("notUpdated")
-        }
+        tabs={{
+          label: t(screen),
+          current: id,
+          items: config[screen].map((each) => ({
+            id: each.id,
+            label: each.name,
+            to: { view: "detail", screen, id: each.id },
+          })),
+        }}
         onBack={() => goBack({ view: "list", screen })}
       >
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("clearAll")}
-          // Nothing counted, nothing to clear.
-          disabled={!hasCount(count)}
-          onClick={() => setConfirmingClear(true)}
-        >
-          <Trash2 aria-hidden="true" />
-        </button>
         <button
           type="button"
           className="icon-button"
@@ -92,6 +87,16 @@ export function DetailScreen({ screen, id }: Props) {
           onClick={() => setOptionsOpen(true)}
         >
           <MoreIcon />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t("clearAll")}
+          // Nothing counted anywhere, nothing to clear.
+          disabled={!anyCounted}
+          onClick={() => setConfirmingClear(true)}
+        >
+          <Trash2 aria-hidden="true" />
         </button>
       </ScreenHeader>
 
@@ -114,18 +119,43 @@ export function DetailScreen({ screen, id }: Props) {
         />
       )}
 
-      <ConfirmDialog
+      <Dialog
         open={confirmingClear}
         title={t("clearAll")}
-        message={t("clearAllMessage", { name: item.name })}
-        confirmLabel={t("clearAll")}
-        onCancel={() => setConfirmingClear(false)}
-        onConfirm={() => {
-          if (isTill) clearTill(id);
-          else clearSafe(id);
-          setConfirmingClear(false);
-        }}
-      />
+        onClose={() => setConfirmingClear(false)}
+        footer={
+          <button type="button" className="button" onClick={() => setConfirmingClear(false)}>
+            {t("cancel")}
+          </button>
+        }
+      >
+        <p>{t("clearWhat")}</p>
+        <div className="clear__choices">
+          <button
+            type="button"
+            className="button button--danger button--block"
+            disabled={!hasCount(count)}
+            onClick={() => {
+              if (isTill) clearTill(id);
+              else clearSafe(id);
+              setConfirmingClear(false);
+            }}
+          >
+            {t("clearOnly", { name: item.name })}
+          </button>
+          <button
+            type="button"
+            className="button button--danger button--block"
+            onClick={() => {
+              if (isTill) clearAllTills();
+              else clearAllSafes();
+              setConfirmingClear(false);
+            }}
+          >
+            {t(isTill ? "clearAllTills" : "clearAllSafes")}
+          </button>
+        </div>
+      </Dialog>
 
       <OptionsDialog
         open={optionsOpen}

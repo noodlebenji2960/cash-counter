@@ -69,7 +69,9 @@
   --space-6: 32px;
 
   /* Type. Inputs stay at 16px or more: below that iOS zooms the page on focus. */
-  --font: "Segoe UI", "Segoe WP", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+  /* The Windows Phone type: Segoe where the system has it, Selawik (bundled, fonts.css), the
+     same shapes, everywhere else. */
+  --font: "Segoe UI", "Segoe WP", Selawik, system-ui, -apple-system, Roboto, sans-serif;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;

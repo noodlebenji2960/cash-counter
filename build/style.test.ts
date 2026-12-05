@@ -97,7 +97,10 @@ describe("the flat, square look", () => {
     // no access to tokens (see Dialog.css).
     for (const [file, css] of Object.entries(stylesheets)) {
       if (file.endsWith("tokens.css")) continue;
-      const rules = withoutComments(css).replace(/[^{}]*::backdrop\s*{[^}]*}/g, "");
+      // A font face says which weight its file is: that is not the app choosing one.
+      const rules = withoutComments(css)
+        .replace(/[^{}]*::backdrop\s*{[^}]*}/g, "")
+        .replace(/@font-face\s*{[^}]*}/g, "");
       const literals = [
         ...rules.matchAll(/(?:animation|transition)[a-z-]*\s*:[^;}]*?\b(\d+(?:\.\d+)?m?s)\b/g),
         ...rules.matchAll(/font-weight\s*:\s*(\d+)/g),

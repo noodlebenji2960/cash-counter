@@ -33,3 +33,43 @@
 .screen-header__title p {
   font-size: var(--text-xs);
 }
+
+/* The tills (or safes) side by side in large light type, this one in full ink and the others
+   faded, as the sections of a Windows phone app. The row scrolls sideways when they do not
+   all fit, and the one showing is brought into view. */
+.screen-header__tabs {
+  display: flex;
+  gap: var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.screen-header__tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.screen-header__tab {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--text-xl);
+  font-weight: var(--light);
+  line-height: 1.2;
+  white-space: nowrap;
+  transition:
+    color var(--dur) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.screen-header__tab[aria-current="page"] {
+  color: var(--text);
+}
+
+.screen-header__tab:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .screen-header__tab:hover {
+    color: var(--text);
+  }
+}

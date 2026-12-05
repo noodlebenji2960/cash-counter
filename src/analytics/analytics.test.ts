@@ -124,7 +124,9 @@ describe("once the user allows statistics", () => {
     expect(
       events("page_view").map((call) => (call[2] as { page_title: string }).page_title),
     ).toEqual(["Till", "History"]);
-    expect(events("count_cleared")).toEqual([["event", "count_cleared", { kind: "till" }]]);
+    expect(events("count_cleared")).toEqual([
+      ["event", "count_cleared", { kind: "till", scope: "one" }],
+    ]);
   });
 
   it("loads the tag only once, however often the choice changes", () => {

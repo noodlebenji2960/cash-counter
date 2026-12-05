@@ -127,7 +127,7 @@ export default defineConfig({
         // The plugin adds the web manifest itself: listing it here as well gives the cache
         // list two versions of one file, and the service worker then caches nothing.
         // Everything the app shows, the pictures of the notes and coins included, works offline.
-        globPatterns: ["**/*.{js,css,html,svg,png,webp,ico}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2,ico}"],
         cleanupOutdatedCaches: true,
       },
     }),

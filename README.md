@@ -51,6 +51,10 @@ Only what is typed into a field and amounts of money can be selected like text; 
 buttons and everything else cannot, so a long press on a phone never lights up the screen.
 `src/styles/base.css` decides this in one place.
 
+The type is Segoe UI, the Windows Phone type, where the device has it, and Selawik
+everywhere else: Microsoft's open-licence font drawn to the same shapes and spacing,
+bundled with the app (`src/assets/fonts`, SIL Open Font Licence 1.1, in `OFL.txt` there).
+
 `build/style.test.ts` keeps the look honest: a rounded corner or a drop shadow in any
 stylesheet, or a round shape in anything the app draws itself (notes and coins, the chart,
 the app icon), fails the tests. So does a duration or a font weight that is not one of the

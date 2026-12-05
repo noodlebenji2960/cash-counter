@@ -26,7 +26,7 @@ test("counts a safe: rolls, loose and other items", async ({ page }) => {
   await expect(page.getByTestId("grand-total")).toHaveText("€506.50");
 
   await page.getByRole("button", { name: "Clear all" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Clear all" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "All safes" }).click();
   await expect(page.getByTestId("grand-total")).toHaveText("€0.00");
 });
 

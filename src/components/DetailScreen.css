@@ -1,0 +1,5 @@
+/* The two ways to clear, one under the other, each as wide as the page. */
+.clear__choices {
+  display: grid;
+  gap: var(--space-2);
+}
