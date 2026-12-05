@@ -1,0 +1,42 @@
+.top {
+  margin-bottom: var(--space-4);
+}
+
+.top__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* The settings button's own padding lines its icon up with the page edge. */
+  margin-right: calc(var(--space-2) * -1);
+}
+
+.top__name {
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.top__tabs {
+  display: flex;
+  gap: var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.top__tab {
+  display: grid;
+  place-items: center;
+  min-height: var(--tap);
+  /* Sits on the tab bar's own line, so the selected tab's line replaces it. */
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.top__tab:hover {
+  color: var(--text);
+}
+
+.top__tab[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}

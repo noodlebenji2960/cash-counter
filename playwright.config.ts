@@ -1,0 +1,36 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// The tests run against the production build, served under the same path as on GitHub
+// Pages when BASE_PATH says so (CI does), and at the root otherwise.
+const basePath = process.env.BASE_PATH ?? "/";
+const port = 4173;
+const baseURL = `http://localhost:${port}${basePath}`;
+
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : [["list"]],
+  use: {
+    baseURL,
+    locale: "en-GB",
+    trace: "on-first-retry",
+  },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", use: { ...devices["Pixel 7"] } },
+  ],
+  webServer: {
+    command: `npm run build && npm run preview -- --port ${port} --strictPort`,
+    url: baseURL,
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+    env: {
+      BASE_PATH: basePath,
+      // A made-up id switches the analytics code on; e2e/fixtures.ts keeps every request to
+      // Google inside the test, so nothing is ever reported.
+      VITE_GA_MEASUREMENT_ID: "G-E2E0000000",
+    },
+  },
+});

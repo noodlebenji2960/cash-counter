@@ -1,0 +1,92 @@
+name: Deploy
+
+# Every push to main is checked and, only if everything passes, published to GitHub Pages.
+# Then the live site is asked which build it is serving.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a deployment under way is allowed to finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build for Pages
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Read where Pages serves the site
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - run: npm ci
+      - name: Build
+        run: npm run build
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          # Repository variable; while it is not set the site has no analytics at all.
+          VITE_GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist
+
+  deploy:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  verify:
+    name: Check the live site
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+    steps:
+      - name: The live site serves this commit
+        run: |
+          expected="${GITHUB_SHA::7}"
+          for attempt in $(seq 1 18); do
+            live="$(curl --fail --silent --location "${PAGE_URL}version.json" | jq --raw-output .commit || true)"
+            if [ "$live" = "$expected" ]; then
+              echo "Live site serves $live"
+              break
+            fi
+            echo "Attempt $attempt: live site serves '$live', waiting for '$expected'"
+            sleep 10
+          done
+          [ "$live" = "$expected" ]
+      - name: The page, its manifest and its service worker answer
+        run: |
+          for path in "" manifest.webmanifest sw.js; do
+            curl --fail --silent --show-error --location --output /dev/null "${PAGE_URL}${path}"
+          done
+          curl --fail --silent --location "$PAGE_URL" | grep --quiet "<title>Cash Counter</title>"

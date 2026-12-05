@@ -1,0 +1,63 @@
+.breakdown {
+  overflow: hidden;
+}
+
+.breakdown__heading {
+  font-size: var(--text-md);
+}
+
+.breakdown__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.breakdown__toggle:hover {
+  background: var(--surface-sunken);
+}
+
+.breakdown__toggle svg {
+  margin-left: auto;
+  color: var(--text-2);
+}
+
+.breakdown__sum {
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+.breakdown__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.breakdown__table td,
+.breakdown__table th {
+  padding: var(--space-1) var(--space-4);
+  border-top: 1px solid var(--border);
+  text-align: right;
+}
+
+.breakdown__table td:first-child,
+.breakdown__table th:first-child {
+  text-align: left;
+}
+
+.breakdown__table td:first-child {
+  width: 48px;
+  line-height: 0;
+}
+
+.breakdown__table tfoot th,
+.breakdown__table tfoot td {
+  padding-block: var(--space-3);
+  font-weight: 700;
+}

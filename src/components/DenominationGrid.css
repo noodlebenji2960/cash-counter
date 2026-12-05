@@ -1,0 +1,72 @@
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Picture, quantity, "=", total. With weights: picture, quantity, "=", weight, "=", total. */
+.grid__row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-2);
+  /* The colour of the coin's bank roll, as a stripe down the right edge. */
+  border-right: 5px solid transparent;
+  /* Auto scroll stops the row just below the top of the screen. */
+  scroll-margin-top: var(--space-3);
+}
+
+.grid--weight .grid__row {
+  grid-template-columns: 48px minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
+.grid__row[data-roll="purple"] {
+  border-right-color: var(--roll-purple);
+}
+.grid__row[data-roll="yellow"] {
+  border-right-color: var(--roll-yellow);
+}
+.grid__row[data-roll="green"] {
+  border-right-color: var(--roll-green);
+}
+.grid__row[data-roll="orange"] {
+  border-right-color: var(--roll-orange);
+}
+.grid__row[data-roll="blue"] {
+  border-right-color: var(--roll-blue);
+}
+.grid__row[data-roll="pink"] {
+  border-right-color: var(--roll-pink);
+}
+.grid__row[data-roll="grey"] {
+  border-right-color: var(--roll-grey);
+}
+
+.grid__head {
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: right;
+}
+
+.grid__head span {
+  padding-right: var(--space-2);
+}
+
+.grid__equals {
+  color: var(--text-2);
+}
+
+.grid .input {
+  padding: 0 var(--space-2);
+}
+
+.grid__total {
+  font-weight: 700;
+}
+
+.grid__total::placeholder {
+  font-weight: 400;
+}

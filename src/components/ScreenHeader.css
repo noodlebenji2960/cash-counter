@@ -1,0 +1,25 @@
+.screen-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  /* The back button's own padding lines its arrow up with the page edge. */
+  margin-left: calc(var(--space-2) * -1);
+}
+
+.screen-header__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.screen-header__title h1 {
+  overflow: hidden;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.screen-header__title p {
+  font-size: var(--text-xs);
+}

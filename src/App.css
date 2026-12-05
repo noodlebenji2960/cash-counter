@@ -1,0 +1,22 @@
+/* One column, phone-first; a till's count may spread into two columns on a wide screen. */
+
+.app {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: var(--space-4);
+  padding-top: max(var(--space-4), env(safe-area-inset-top));
+  padding-bottom: max(var(--space-6), env(safe-area-inset-bottom));
+}
+
+.app--wide {
+  max-width: 1040px;
+}
+
+/* A screen that is only a message (something broke). */
+.app--message {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  padding-top: var(--space-6);
+}

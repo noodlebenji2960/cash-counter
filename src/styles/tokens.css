@@ -1,0 +1,77 @@
+/*
+ * Every colour, size and radius the app uses. Components only reference these.
+ * light-dark() picks a value from the active colour scheme: the system's by default,
+ * or the one forced with data-theme (Settings → Appearance).
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --bg: light-dark(#f4f5f7, #101214);
+  --surface: light-dark(#ffffff, #1a1d20);
+  --surface-sunken: light-dark(#eef0f3, #23272b);
+  --border: light-dark(#d5d9df, #33383e);
+  --input-border: light-dark(#8d949e, #6b727b); /* 3:1 against the surface */
+  --scrim: rgb(0 0 0 / 0.5);
+
+  /* Ink */
+  --text: light-dark(#16181b, #f1f3f5);
+  --text-2: light-dark(#5a6068, #a3aab2);
+  --placeholder: light-dark(#6b727b, #8a9099);
+
+  /* Accent: active tab, primary buttons, focus */
+  --accent: light-dark(#0b6e63, #4fd1bd);
+  --accent-ink: light-dark(#ffffff, #06231f);
+  --accent-wash: light-dark(#e2f2ef, #16302c);
+
+  /* Problems and destructive actions */
+  --danger: light-dark(#b3261e, #ff8a80);
+  --danger-wash: light-dark(#fcebe9, #3a1c1a);
+
+  /* History chart. --series-1 passes the palette validator on --surface in both modes. */
+  --series-1: light-dark(#0f9485, #2bb5a0);
+  --chart-grid: light-dark(#e7e7e7, #303030);
+  --chart-axis: light-dark(#c2c2c2, #474747);
+
+  /* Wrapper colours of bank coin rolls */
+  --roll-purple: #8e5bd6;
+  --roll-yellow: #e2b007;
+  --roll-green: #2e9e4f;
+  --roll-orange: #f08a24;
+  --roll-blue: #2f7fe0;
+  --roll-pink: #ec6fa8;
+  --roll-grey: #8a9099;
+
+  /* Shape */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --tap: 44px; /* smallest comfortable touch target */
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Type. Inputs stay at 16px or more: below that iOS zooms the page on focus. */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.06);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}

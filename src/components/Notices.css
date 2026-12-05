@@ -1,0 +1,44 @@
+.notices {
+  position: fixed;
+  right: var(--space-3);
+  bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  left: var(--space-3);
+  z-index: 10;
+  display: grid;
+  gap: var(--space-2);
+  max-width: 560px;
+  margin: 0 auto;
+  /* Only the notices themselves take clicks; the page shows through the gaps. */
+  pointer-events: none;
+}
+
+.notice {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+
+.notice__text strong {
+  display: block;
+}
+
+.notice__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.notice__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
