@@ -1,41 +1,39 @@
 import { Banknote, Coins, StickyNote, X } from "lucide-react";
 import { useState, type FocusEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { sanitizeTotalInput } from "../domain/calculations";
-import { denominations } from "../domain/currency";
+import { denomKey, denominations } from "../domain/currency";
 import { currencySymbol, denominationLabel } from "../domain/format";
+import { digitsOnly, moneyOnly, parseCents, parseQty, plainAmount } from "../domain/money";
 import {
-  computeSafeTotals,
+  EMPTY_SAFE_ROW,
   isFilledOther,
-  safeDenominationTotal,
-  sanitizeCount,
+  safeRowTotal,
+  safeTotals,
+  type OtherItem,
+  type SafeRow,
+  type SafeRows,
 } from "../domain/safe";
-import type { OtherEntry, SafeInput, SafeInputs } from "../domain/types";
+import { useLocale } from "../i18n/useLocale";
 import { generateId } from "../state/actions";
 import { Amount } from "./Amount";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DenominationGlyph } from "./DenominationGlyph";
+import { enterMovesDown } from "./fieldNav";
 import { NumberField } from "./NumberField";
 import "./SafeCounter.css";
-import { useLocale } from "../i18n/useLocale";
 
 type Props = {
-  inputs: SafeInputs;
-  others: OtherEntry[];
-  onInputChange: (denomValue: number, value: SafeInput) => void;
-  onOthersChange: (others: OtherEntry[]) => void;
-  /** The user asked to clear everything; the caller confirms first. */
-  onClearRequest: () => void;
+  rows: SafeRows;
+  others: OtherItem[];
+  onRowChange: (key: string, row: SafeRow) => void;
+  onOthersChange: (others: OtherItem[]) => void;
 };
 
+/** A count as a field shows it: nothing for zero, which reads quicker down a column. */
+const countText = (count: number): string => (count > 0 ? String(count) : "");
+
 /** Counts a safe: coins in rolls and loose, notes loose, plus anything else worth money. */
-export function SafeCounter({
-  inputs,
-  others,
-  onInputChange,
-  onOthersChange,
-  onClearRequest,
-}: Props) {
+export function SafeCounter({ rows, others, onRowChange, onOthersChange }: Props) {
   const { t } = useTranslation();
   const locale = useLocale();
   const symbol = currencySymbol(locale);
@@ -44,30 +42,28 @@ export function SafeCounter({
   // into a real item, so the field being typed in stays the same element and keeps focus.
   const [draftId, setDraftId] = useState(generateId);
   const [removing, setRemoving] = useState<string | null>(null);
-  const rows: OtherEntry[] = [...others, { id: draftId, name: "", value: "" }];
+  const items: OtherItem[] = [...others, { id: draftId, name: "", cents: 0 }];
 
-  const changeOther = (id: string, field: "name" | "value", text: string) => {
+  const changeOther = (id: string, change: Partial<OtherItem>) => {
     if (id === draftId) {
-      onOthersChange([...others, { id, name: "", value: "", [field]: text }]);
+      onOthersChange([...others, { id, name: "", cents: 0, ...change }]);
       setDraftId(generateId());
     } else {
-      onOthersChange(
-        others.map((entry) => (entry.id === id ? { ...entry, [field]: text } : entry)),
-      );
+      onOthersChange(others.map((item) => (item.id === id ? { ...item, ...change } : item)));
     }
   };
 
   // An item emptied out again is dropped once focus leaves its row.
   const pruneEmpty = (event: FocusEvent<HTMLDivElement>) => {
     if (event.currentTarget.contains(event.relatedTarget)) return;
-    if (others.some((entry) => !isFilledOther(entry))) onOthersChange(others.filter(isFilledOther));
+    if (others.some((item) => !isFilledOther(item))) onOthersChange(others.filter(isFilledOther));
   };
 
-  const totals = computeSafeTotals(inputs, others, denominations);
+  const totals = safeTotals(rows, others, denominations);
 
   return (
     <div className="safe">
-      <table className="safe__table">
+      <table className="safe__table" data-columns>
         <thead>
           <tr>
             <th scope="col">
@@ -80,38 +76,56 @@ export function SafeCounter({
         </thead>
         <tbody>
           {denominations.map((d) => {
-            const input = inputs[d.value] ?? { rolls: "", loose: "" };
+            const key = denomKey(d);
+            const row = rows[key] ?? EMPTY_SAFE_ROW;
             const denomination = denominationLabel(d, locale);
             return (
-              <tr key={d.value} data-roll={d.rollColor ?? undefined}>
+              <tr key={key} data-roll={d.rollColor ?? undefined}>
                 <td className="safe__piece">
                   <DenominationGlyph denomination={d} labelled />
                 </td>
                 <td>
-                  {typeof d.rollSizes === "number" && (
-                    <NumberField
-                      aria-label={t("fieldRolls", { denomination })}
-                      title={t("perRoll", { count: d.rollSizes })}
-                      value={input.rolls}
-                      sanitize={sanitizeCount}
-                      onValueChange={(text) => onInputChange(d.value, { ...input, rolls: text })}
-                      placeholder="0"
-                      maxLength={5}
-                    />
+                  {d.rollSize !== null && (
+                    <>
+                      <NumberField
+                        aria-label={t("fieldRolls", { denomination })}
+                        aria-describedby={`safe-${key}-roll`}
+                        value={countText(row.rolls)}
+                        sanitize={digitsOnly}
+                        onValueChange={(text) =>
+                          onRowChange(key, { ...row, rolls: parseQty(text) })
+                        }
+                        onKeyDown={enterMovesDown}
+                        data-column="rolls"
+                        placeholder="0"
+                        maxLength={5}
+                        enterKeyHint="next"
+                      />
+                      {/* How many coins a roll holds, where a finger can see it. */}
+                      <span className="safe__roll" id={`safe-${key}-roll`}>
+                        <span aria-hidden="true">× {d.rollSize}</span>
+                        <span className="visually-hidden">
+                          {t("perRoll", { count: d.rollSize })}
+                        </span>
+                      </span>
+                    </>
                   )}
                 </td>
                 <td>
                   <NumberField
                     aria-label={t("fieldLoose", { denomination })}
-                    value={input.loose}
-                    sanitize={sanitizeCount}
-                    onValueChange={(text) => onInputChange(d.value, { ...input, loose: text })}
+                    value={countText(row.loose)}
+                    sanitize={digitsOnly}
+                    onValueChange={(text) => onRowChange(key, { ...row, loose: parseQty(text) })}
+                    onKeyDown={enterMovesDown}
+                    data-column="loose"
                     placeholder="0"
                     maxLength={6}
+                    enterKeyHint="next"
                   />
                 </td>
                 <td className="safe__amount num">
-                  <Amount value={safeDenominationTotal(d, input)} />
+                  <Amount value={safeRowTotal(d, row)} />
                 </td>
               </tr>
             );
@@ -123,32 +137,34 @@ export function SafeCounter({
         <h2 className="safe__heading">{t("otherItems")}</h2>
         {others.filter(isFilledOther).length === 0 && <p className="muted">{t("noOtherItems")}</p>}
 
-        {rows.map((entry, index) => (
-          <div className="safe__other" key={entry.id} onBlur={pruneEmpty}>
+        {items.map((item, index) => (
+          <div className="safe__other" key={item.id} onBlur={pruneEmpty}>
             <input
               className="input"
               aria-label={t("otherName", { n: index + 1 })}
               placeholder={t("name")}
-              value={entry.name}
+              value={item.name}
               maxLength={60}
-              onChange={(event) => changeOther(entry.id, "name", event.target.value)}
+              enterKeyHint="next"
+              onChange={(event) => changeOther(item.id, { name: event.target.value })}
             />
             <NumberField
               aria-label={t("otherValue", { n: index + 1 })}
               placeholder={t("value", { symbol })}
               decimal
-              value={entry.value}
-              sanitize={sanitizeTotalInput}
-              onValueChange={(text) => changeOther(entry.id, "value", text)}
+              value={item.cents > 0 ? plainAmount(item.cents) : ""}
+              sanitize={moneyOnly}
+              onValueChange={(text) => changeOther(item.id, { cents: parseCents(text) })}
               maxLength={10}
+              enterKeyHint="done"
             />
             <button
               type="button"
               className="icon-button"
-              aria-label={`${t("remove")} ${entry.name}`.trim()}
+              aria-label={`${t("remove")} ${item.name}`.trim()}
               // The empty row at the end has nothing to remove.
-              disabled={entry.id === draftId}
-              onClick={() => setRemoving(entry.id)}
+              disabled={item.id === draftId}
+              onClick={() => setRemoving(item.id)}
             >
               <X aria-hidden="true" />
             </button>
@@ -165,7 +181,7 @@ export function SafeCounter({
               {t("totalLooseBills")}
             </dt>
             <dd className="num">
-              <Amount value={totals.looseBillsTotal} />
+              <Amount value={totals.looseNotes} />
             </dd>
           </div>
           <div>
@@ -174,7 +190,7 @@ export function SafeCounter({
               {t("totalLooseCoins")}
             </dt>
             <dd className="num">
-              <Amount value={totals.looseCoinsTotal} />
+              <Amount value={totals.looseCoins} />
             </dd>
           </div>
           <div>
@@ -183,25 +199,17 @@ export function SafeCounter({
               {t("totalOtherItems")}
             </dt>
             <dd className="num">
-              <Amount value={totals.othersTotal} />
+              <Amount value={totals.others} />
             </dd>
           </div>
-          <div className="safe__grand">
-            <dt>{t("grandTotal")}</dt>
+          <div className="safe__grand band">
+            <dt className="caps">{t("grandTotal")}</dt>
             <dd>
               <Amount value={totals.grandTotal} data-testid="grand-total" />
             </dd>
           </div>
         </dl>
       </section>
-
-      <button
-        type="button"
-        className="button button--danger button--block"
-        onClick={onClearRequest}
-      >
-        {t("clearAll")}
-      </button>
 
       <ConfirmDialog
         open={removing !== null}
@@ -210,7 +218,7 @@ export function SafeCounter({
         confirmLabel={t("remove")}
         onCancel={() => setRemoving(null)}
         onConfirm={() => {
-          onOthersChange(others.filter((entry) => entry.id !== removing));
+          onOthersChange(others.filter((item) => item.id !== removing));
           setRemoving(null);
         }}
       />

@@ -5,16 +5,14 @@
 .top__bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  /* The settings button's own padding lines its icon up with the page edge. */
+  /* The last button's own padding lines its icon up with the page edge. */
   margin-right: calc(var(--space-2) * -1);
 }
 
-.top__name {
+/* The name takes the room there is and pushes the buttons to the far side. */
+.top__bar .top__name {
+  flex: 1;
   font-size: var(--text-sm);
-  font-weight: var(--strong);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 /* The sections side by side as big light headings: the one showing in full ink, the other

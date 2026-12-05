@@ -6,7 +6,4 @@
 
 .credit a {
   color: var(--text);
-  font-weight: var(--strong);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }

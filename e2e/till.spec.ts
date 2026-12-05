@@ -1,79 +1,219 @@
-import { expect, field, openItem, test } from "./fixtures";
+import { expect, field, openItem, press, sheetsClosed, test } from "./fixtures";
 
 test.describe("counting a till", () => {
-  test("counts, splits into float and bank, and remembers it", async ({ page }) => {
-    await openItem(page, "Till 1");
+  test(
+    "counts, splits into float and bank, and remembers it",
+    { tag: "@smoke" },
+    async ({ page }) => {
+      await openItem(page, "Till 1");
 
-    await field(page, "€50 quantity").fill("3");
-    await field(page, "€20 quantity").fill("4");
-    await field(page, "€2 quantity").fill("12");
-    await field(page, "€0.50 total").fill("3,50"); // comma, as on a Spanish keypad
+      await field(page, "€50 quantity").fill("3");
+      await field(page, "€20 quantity").fill("4");
+      await field(page, "€2 quantity").fill("12");
+      await field(page, "€0.50 total").fill("3,50"); // comma, as on a Spanish keypad
 
-    await expect(field(page, "€50 total")).toHaveValue("150.00");
-    await expect(field(page, "€0.50 quantity")).toHaveValue("7");
-    await expect(page.getByTestId("total-cash")).toHaveText("€257.50");
+      await expect(field(page, "€50 total")).toHaveValue("150.00");
+      await expect(field(page, "€0.50 quantity")).toHaveValue("7");
+      await expect(page.getByTestId("total-cash")).toHaveText("€257.50");
+      await expect(page.getByTestId("to-bank")).toHaveText("€157.50");
 
-    // €157.50 to bank with a float of €100
-    const bank = page.getByRole("table");
-    await expect(bank.getByRole("row", { name: /€50 × 3 €150.00/ })).toBeVisible();
-    await expect(bank.getByRole("row", { name: /Total €157.50/ })).toBeVisible();
-    await expect(page.getByText(/Cannot build an exact float/)).toBeHidden();
+      // 157.50 to bank with a float of 100
+      const bank = page.getByRole("table");
+      await expect(bank.getByRole("row", { name: /€50 × 3 €150.00/ })).toBeVisible();
+      await expect(bank.getByRole("row", { name: /Total €157.50/ })).toBeVisible();
+      await expect(page.getByText(/cannot make a float/)).toBeHidden();
 
-    // The list shows it…
-    await page.getByRole("button", { name: "Back" }).click();
-    const card = page.getByRole("link", { name: /Till 1/ });
-    await expect(card).toContainText("€257.50");
-    await expect(card).toContainText("Amount to bank: €157.50");
+      // The list shows it…
+      await page.getByRole("button", { name: "Back" }).click();
+      const card = page.getByRole("link", { name: /Till 1/ });
+      await expect(card).toContainText("€257.50");
+      await expect(card).toContainText("Amount to bank: €157.50");
 
-    // …and it is still there after a reload.
-    await page.reload();
-    await expect(page.getByRole("link", { name: /Till 1/ })).toContainText("€257.50");
-    await page.getByRole("link", { name: /Till 1/ }).click();
-    await expect(field(page, "€2 quantity")).toHaveValue("12");
-  });
+      // …and it is still there after a reload.
+      await page.reload();
+      await expect(page.getByRole("link", { name: /Till 1/ })).toContainText("€257.50");
+      await page.getByRole("link", { name: /Till 1/ }).click();
+      await expect(field(page, "€2 quantity")).toHaveValue("12");
+    },
+  );
 
-  test("warns when the float cannot be made exactly", async ({ page }) => {
+  test("warns when the float cannot be made, and the list agrees with the till", async ({
+    page,
+  }) => {
     await openItem(page, "Till 1");
     await field(page, "€50 quantity").fill("3");
     await field(page, "Float target (€)").fill("75");
-    await expect(page.getByText(/Cannot build an exact float of €75.00/)).toBeVisible();
+
+    await expect(
+      page.getByText(
+        "These notes and coins cannot make a float of exactly €75.00. The nearest is €100.00, €25.00 over.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByTestId("to-bank")).toHaveText("€50.00");
+
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("link", { name: /Till 1/ })).toContainText(
+      "Amount to bank: €50.00",
+    );
   });
 
-  test("Enter walks through the fields", async ({ page }) => {
+  test("finds the float that banking the largest notes first would miss", async ({ page }) => {
+    await openItem(page, "Till 1");
+    // 160 with a float of 100: keep the two 50s, bank the three 20s.
+    await field(page, "€50 quantity").fill("2");
+    await field(page, "€20 quantity").fill("3");
+
+    await expect(page.getByText(/cannot make a float/)).toBeHidden();
+    await expect(page.getByTestId("to-bank")).toHaveText("€60.00");
+    await expect(
+      page.getByRole("table").getByRole("row", { name: /€20 × 3 €60.00/ }),
+    ).toBeVisible();
+  });
+
+  test("a till still below its float is short, not wrong", async ({ page }) => {
+    await openItem(page, "Till 1");
+    await expect(page.getByText(/short of the float/)).toBeHidden();
+    await field(page, "€50 quantity").fill("1");
+    await expect(page.getByText("€50.00 short of the float")).toBeVisible();
+    await expect(page.getByText(/cannot make a float/)).toBeHidden();
+  });
+
+  test("a total that cannot be is explained, once the typing is over", async ({ page }) => {
+    await openItem(page, "Till 1");
+    const total = field(page, "€2 total");
+
+    // 5.00 in 2-euro coins. Typing it raises nothing: it may be on its way to 50.
+    await total.click();
+    await page.keyboard.type("5");
+    await expect(total).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+
+    await page.keyboard.press("Enter");
+    await expect(total).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByRole("alert")).toHaveText(
+      "This total is not a whole number of €2 coins.",
+    );
+    // Every figure on the screen agrees on what was counted: two coins.
+    await expect(field(page, "€2 quantity")).toHaveValue("2");
+    await expect(page.getByTestId("total-cash")).toHaveText("€4.00");
+
+    await total.fill("6");
+    await field(page, "€1 total").focus();
+    await expect(total).toHaveValue("6.00");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("Enter moves down the column", async ({ page }) => {
     await openItem(page, "Till 1");
     await field(page, "€200 quantity").focus();
-    await page.keyboard.press("Enter");
-    await expect(field(page, "€200 total")).toBeFocused();
+    await page.keyboard.type("2");
     await page.keyboard.press("Enter");
     await expect(field(page, "€100 quantity")).toBeFocused();
+    await page.keyboard.type("3");
+    await page.keyboard.press("Enter");
+    await expect(field(page, "€50 quantity")).toBeFocused();
+    await expect(page.getByTestId("total-cash")).toHaveText("€700.00");
   });
 
-  test("counts coins by weight", async ({ page }) => {
+  test("pressing a filled field selects it, so typing replaces the figure", async ({
+    page,
+    isMobile,
+  }) => {
+    await openItem(page, "Till 1");
+    const quantity = field(page, "€50 quantity");
+    await quantity.fill("12");
+    await field(page, "€20 quantity").focus();
+
+    await press(quantity, isMobile);
+    await expect
+      .poll(() =>
+        quantity.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd]),
+      )
+      .toEqual([0, 2]);
+    await page.keyboard.type("7");
+    await expect(quantity).toHaveValue("7");
+  });
+
+  test("counts coins by weight, to the nearest coin", async ({ page }) => {
     await openItem(page, "Till 1");
     await page.getByRole("button", { name: "More options" }).click();
     await page.getByRole("switch", { name: "Show weight" }).check();
     await page.getByRole("button", { name: "Close" }).click();
-    // The sheet slides away first; until then the page behind it cannot be typed in.
-    await expect(page.getByRole("dialog")).toBeHidden();
+    await sheetsClosed(page);
 
     await field(page, "€2 weight in grams").fill("85");
     await expect(field(page, "€2 quantity")).toHaveValue("10");
     await expect(field(page, "€2 total")).toHaveValue("20.00");
     await expect(field(page, "€50 weight in grams")).toBeDisabled();
+
+    // Seven 20c coins weigh 40.18 g; a scale that shows 40.1 still means seven.
+    await field(page, "€0.20 weight in grams").fill("40.1");
+    await expect(field(page, "€0.20 quantity")).toHaveValue("7");
+
+    // 90 g of 2-euro coins is between ten and eleven: the row asks for another look.
+    await field(page, "€2 weight in grams").fill("90");
+    await field(page, "€1 quantity").focus();
+    await expect(page.getByRole("alert")).toHaveText(
+      "This weight is between 10 and 11 coins. Weigh again, or type the quantity.",
+    );
   });
 
-  test("clears only after confirming", async ({ page }) => {
+  test("clears only after confirming, and the count stays in the history", async ({ page }) => {
     await openItem(page, "Till 1");
     await field(page, "€50 quantity").fill("3");
 
     await page.getByRole("button", { name: "Clear all" }).click();
-    await page.getByRole("button", { name: "Cancel" }).click();
+    const question = page.getByRole("dialog", { name: "Clear all" });
+    await expect(question).toContainText("Clear everything counted in Till 1?");
+    await question.getByRole("button", { name: "Cancel" }).click();
     await expect(field(page, "€50 quantity")).toHaveValue("3");
+    await sheetsClosed(page);
 
     await page.getByRole("button", { name: "Clear all" }).click();
-    await page.getByRole("button", { name: "Yes" }).click();
+    await question.getByRole("button", { name: "Clear all" }).click();
     await expect(field(page, "€50 quantity")).toHaveValue("");
     await expect(page.getByTestId("total-cash")).toHaveText("€0.00");
+    await sheetsClosed(page);
+
+    await page.getByRole("button", { name: "More options" }).click();
+    await page.getByRole("button", { name: "View history" }).click();
+    await expect(page.getByRole("slider")).toHaveAttribute("aria-valuetext", /€150\.00/);
+  });
+});
+
+test.describe("the total while counting", () => {
+  test("stays in view however far down the rows are", async ({ page }) => {
+    await openItem(page, "Till 1");
+    await field(page, "€50 quantity").fill("3");
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.getByTestId("total-cash")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("total-cash")).toHaveText("€150.00");
+  });
+
+  test("never covers the row being typed in", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "only a phone has the strip across the top");
+    await openItem(page, "Till 1");
+    await page.getByRole("button", { name: "More options" }).click();
+    await page.getByRole("switch", { name: "Enable auto scroll" }).check();
+    await page.getByRole("button", { name: "Close" }).click();
+    await sheetsClosed(page);
+
+    const quantity = field(page, "€5 quantity");
+    const strip = page.locator(".till__total");
+    /** How far the row's field is below the strip, in pixels. */
+    const gap = async () => {
+      const above = (await strip.boundingBox())!;
+      const row = (await quantity.boundingBox())!;
+      return Math.round(row.y - (above.y + above.height));
+    };
+
+    await quantity.tap();
+    // The row is brought up the screen until it is just below the strip…
+    await expect.poll(gap).toBeLessThan(40);
+    // …and stops there, with the strip at the very top.
+    await page.waitForTimeout(500);
+    expect(await gap()).toBeGreaterThanOrEqual(0);
+    expect((await strip.boundingBox())!.y).toBeLessThan(1);
   });
 });
 
@@ -91,5 +231,20 @@ test.describe("moving around", () => {
     // Opened directly, there is no screen to go back to: Back still leads to the list.
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page.getByRole("link", { name: /Till 1/ })).toBeVisible();
+  });
+
+  test("an address that was cut off or mistyped opens the list instead of failing", async ({
+    page,
+  }) => {
+    await page.goto("./#/tills/50%");
+    await expect(page.getByRole("link", { name: /Till 1/ })).toBeVisible();
+  });
+
+  test("keyboard focus follows to the new screen and back to the tile", async ({ page }) => {
+    await page.goto("./");
+    await page.getByRole("link", { name: /Till 2/ }).click();
+    await expect(page.getByRole("heading", { name: "Till 2" })).toBeFocused();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("link", { name: /Till 2/ })).toBeFocused();
   });
 });

@@ -1,126 +1,120 @@
 import { TriangleAlert } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  calcFromQty,
-  calcFromTotal,
-  calcFromWeight,
-  computeBreakdown,
-  computeTotalCash,
-  quantitiesFromInputs,
-  sanitizeTotalInput,
-} from "../domain/calculations";
-import { denominations, findDenomination } from "../domain/currency";
+import { splitFloat } from "../domain/breakdown";
+import { denominations } from "../domain/currency";
 import { currencySymbol, formatMoney } from "../domain/format";
-import type { TillInput, TillInputs } from "../domain/types";
+import { moneyOnly, parseCents, plainAmount, type Cents } from "../domain/money";
+import { piecesTotal, tillPieces, type TillRow, type TillRows } from "../domain/till";
+import { useLocale } from "../i18n/useLocale";
 import { Amount } from "./Amount";
 import { Breakdown } from "./Breakdown";
 import { DenominationGrid } from "./DenominationGrid";
 import { NumberField } from "./NumberField";
 import "./TillCounter.css";
-import { useLocale } from "../i18n/useLocale";
-
-/** A float above this is a typing accident. */
-const MAX_FLOAT = 99_999;
 
 type Props = {
-  inputs: TillInputs;
-  floatAmount: number;
+  rows: TillRows;
+  /** What the till is meant to keep. */
+  float: Cents;
   showWeight: boolean;
   autoScroll: boolean;
-  onInputChange: (denomValue: number, value: TillInput) => void;
-  onFloatChange: (amount: number) => void;
+  onRowChange: (key: string, row: TillRow) => void;
+  onFloatChange: (cents: Cents) => void;
 };
+
+/** A whole amount without its decimals ("100"), anything else in full ("75.50"). */
+const floatText = (cents: Cents): string =>
+  cents % 100 === 0 ? String(cents / 100) : plainAmount(cents);
 
 /** Counts one till and shows what stays as the float and what goes to the bank. */
 export function TillCounter({
-  inputs,
-  floatAmount,
+  rows,
+  float,
   showWeight,
   autoScroll,
-  onInputChange,
+  onRowChange,
   onFloatChange,
 }: Props) {
   const { t } = useTranslation();
   const locale = useLocale();
 
-  const quantities = quantitiesFromInputs(inputs, denominations);
-  const totalCash = computeTotalCash(quantities, denominations);
-  const { bankBreakdown, floatBreakdown, floatTotal, bankTotal, isFloatExact } = computeBreakdown(
-    quantities,
-    denominations,
-    floatAmount,
-  );
-
-  const handleFloat = (text: string) => {
-    const parsed = parseFloat(text);
-    if (Number.isFinite(parsed) && parsed >= 0 && parsed <= MAX_FLOAT) onFloatChange(parsed);
-    else if (text === "") onFloatChange(0);
-  };
+  const { total, split } = useMemo(() => {
+    const pieces = tillPieces(rows, denominations);
+    return {
+      total: piecesTotal(pieces, denominations),
+      split: splitFloat(pieces, denominations, float),
+    };
+  }, [rows, float]);
 
   return (
     <div className="till">
       <DenominationGrid
-        inputs={inputs}
+        rows={rows}
         showWeight={showWeight}
         autoScroll={autoScroll}
-        onQtyChange={(value, text) =>
-          onInputChange(value, calcFromQty(value, text, findDenomination(value)))
-        }
-        onTotalChange={(value, text) =>
-          onInputChange(value, calcFromTotal(value, text, findDenomination(value)))
-        }
-        onWeightChange={(value, text) =>
-          onInputChange(value, calcFromWeight(value, text, findDenomination(value)))
-        }
+        onRowChange={onRowChange}
       />
 
-      <div className="till__results">
-        <section className="till__summary">
-          <p className="till__total">
-            <span>{t("totalCash")}</span>
-            <strong>
-              <Amount value={totalCash} data-testid="total-cash" />
-            </strong>
-          </p>
+      <div className="till__side">
+        {/* On a phone this is a strip that stays at the top of the screen while the rows
+            scroll under it, so the total is in view however far down the count is. */}
+        <dl className="till__total band">
+          <div>
+            <dt className="caps">{t("totalCash")}</dt>
+            <dd>
+              <Amount value={total} data-testid="total-cash" />
+            </dd>
+          </div>
+          <div>
+            <dt className="caps">{t("toBank")}</dt>
+            <dd>
+              <Amount value={split.bankTotal} data-testid="to-bank" />
+            </dd>
+          </div>
+        </dl>
 
+        <div className="till__results">
           <label className="till__float card">
             <span>{t("floatTarget", { symbol: currencySymbol(locale) })}</span>
             <NumberField
               decimal
-              value={String(floatAmount)}
-              sanitize={sanitizeTotalInput}
-              onValueChange={handleFloat}
+              value={floatText(float)}
+              sanitize={moneyOnly}
+              onValueChange={(text) => onFloatChange(parseCents(text))}
               maxLength={8}
               enterKeyHint="done"
             />
           </label>
 
-          {!isFloatExact && totalCash > 0 && (
-            <output className="till__warning">
+          {/* Still counting, or a till that really is short: said plainly, not as an error. */}
+          {split.outcome === "short" && total > 0 && (
+            <p className="till__note card">
+              {t("floatShort", { amount: formatMoney(float - total, locale) })}
+            </p>
+          )}
+
+          {split.outcome === "over" && (
+            <p className="till__warning">
               <TriangleAlert aria-hidden="true" />
               <span>
-                {t("cannotBuildFloat", {
-                  floatAmount: formatMoney(floatAmount, locale),
-                  totalCash: formatMoney(totalCash, locale),
+                {t("floatOver", {
+                  target: formatMoney(float, locale),
+                  nearest: formatMoney(split.floatTotal, locale),
+                  over: formatMoney(split.floatTotal - float, locale),
                 })}
               </span>
-            </output>
+            </p>
           )}
-        </section>
 
-        <Breakdown
-          title={t("floatBreakdown")}
-          breakdown={floatBreakdown}
-          total={floatTotal}
-          denominations={denominations}
-          defaultOpen={false}
-        />
-        <Breakdown
-          title={t("bankBreakdown")}
-          breakdown={bankBreakdown}
-          total={bankTotal}
-          denominations={denominations}
-        />
+          <Breakdown
+            title={t("floatBreakdown")}
+            pieces={split.float}
+            total={split.floatTotal}
+            defaultOpen={false}
+          />
+          <Breakdown title={t("bankBreakdown")} pieces={split.bank} total={split.bankTotal} />
+        </div>
       </div>
     </div>
   );

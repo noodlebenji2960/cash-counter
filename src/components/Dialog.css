@@ -14,7 +14,8 @@
   color: var(--text);
 }
 
-/* Older Safari does not hand custom properties to ::backdrop, so its values are literal. */
+/* Older Safari does not hand custom properties to ::backdrop, so its values are literal
+   here and below: the same times as --dur and --dur-exit. */
 .dialog::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
@@ -29,7 +30,7 @@
 }
 
 .dialog--leaving[open] {
-  animation: sheet-out 180ms var(--ease-in) forwards;
+  animation: sheet-out var(--dur-exit) var(--ease-in) forwards;
 }
 
 .dialog--leaving[open]::backdrop {

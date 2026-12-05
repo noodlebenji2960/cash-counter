@@ -56,15 +56,70 @@ a {
   outline-offset: 2px;
 }
 
-/* Icons are drawn with square ends and sharp corners, like everything else. */
+/* Icons are drawn with square ends and sharp corners, like everything else, and their
+   rectangles (a note, a table) without rounded corners. */
 .lucide {
   stroke-linecap: square;
   stroke-linejoin: miter;
 }
 
+.lucide rect {
+  rx: 0;
+  ry: 0;
+}
+
 /* Amounts line up in columns. */
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+/* A small label in spaced capitals: section headings, column heads, the app's name. */
+.caps {
+  font-size: var(--text-xs);
+  font-weight: var(--strong);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* The answer a screen exists to give sits on a solid band of the accent colour. */
+.band {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Words that are pressed: underlined, in the ink of the text around them. */
+.text-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: var(--strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* The colour of a coin's bank roll, for whatever wants to show it. */
+[data-roll="purple"] {
+  --roll: var(--roll-purple);
+}
+[data-roll="yellow"] {
+  --roll: var(--roll-yellow);
+}
+[data-roll="green"] {
+  --roll: var(--roll-green);
+}
+[data-roll="orange"] {
+  --roll: var(--roll-orange);
+}
+[data-roll="blue"] {
+  --roll: var(--roll-blue);
+}
+[data-roll="pink"] {
+  --roll: var(--roll-pink);
+}
+[data-roll="grey"] {
+  --roll: var(--roll-grey);
 }
 
 .muted {
@@ -238,11 +293,12 @@ summary,
     color var(--dur-fast) var(--ease-out);
 }
 
-/* The field being typed in gets a heavier frame in the accent colour. */
+/* The field being typed in: a frame in full ink with a line of the accent inside it.
+   Heavier and darker, not only greener, so it shows without colour vision too. */
 .input:focus-visible {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .input::placeholder {
@@ -264,13 +320,13 @@ summary,
 .input--invalid {
   border-color: var(--danger);
   color: var(--danger);
-  font-weight: 700;
+  font-weight: var(--bold);
   animation: shake var(--dur-slow) var(--ease-out);
 }
 
 .input--invalid:focus-visible {
   border-color: var(--danger);
-  box-shadow: inset 0 0 0 1px var(--danger);
+  box-shadow: inset 0 0 0 2px var(--danger);
 }
 
 /* A drop-down draws its own arrow (two diagonal halves), in the ink of the current theme. */

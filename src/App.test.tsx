@@ -1,13 +1,14 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { setTillInput } from "./state/actions";
+import { setFloat, setSafeRow, setTillRow } from "./state/actions";
+import { createBackup } from "./state/backup";
 import { cashupStore, configStore, historyStore, settingsStore } from "./state/stores";
 import { syncSettingsToPage } from "./state/theme";
 
 /** Renders the app and opens a till or safe from the list. */
-async function open(name: string, tab?: "Safe") {
+async function open(name: string, tab?: "Safes") {
   const user = userEvent.setup();
   render(<App />);
   if (tab) await user.click(screen.getByRole("link", { name: tab }));
@@ -19,7 +20,7 @@ const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 
 describe("list of tills", () => {
   it("shows each till with its total, float and amount to bank", () => {
-    setTillInput("till-1", 50, { qty: "3", total: "150.00" });
+    setTillRow("till-1", "5000", { qty: 3 });
     render(<App />);
 
     const card = screen.getByRole("link", { name: /Till 1/ });
@@ -29,7 +30,21 @@ describe("list of tills", () => {
     expect(card).toHaveTextContent(/Updated/);
   });
 
-  it("never shows a negative amount to bank", () => {
+  it("shows the amount that can really be banked, as the till's own screen does", async () => {
+    // Three 50s and a float of 75: only one 50 can go, not 75.00.
+    setTillRow("till-1", "5000", { qty: 3 });
+    setFloat("till-1", 7500);
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(screen.getByRole("link", { name: /Till 1/ })).toHaveTextContent(
+      "Amount to bank: €50.00",
+    );
+    await user.click(screen.getByRole("link", { name: /Till 1/ }));
+    expect(screen.getByTestId("to-bank")).toHaveTextContent("€50.00");
+  });
+
+  it("has nothing to bank from a till that was never counted", () => {
     render(<App />);
     const card = screen.getByRole("link", { name: /Till 2/ });
     expect(card).toHaveTextContent("Amount to bank: €0.00");
@@ -37,10 +52,13 @@ describe("list of tills", () => {
   });
 
   it("names the kind of screen in the page title, never the till", async () => {
+    const user = userEvent.setup();
     render(<App />);
     expect(document.title).toBe("Tills · Cash Counter");
-    await userEvent.setup().click(screen.getByRole("link", { name: "Safe" }));
-    expect(document.title).toBe("Safe · Cash Counter");
+    await user.click(screen.getByRole("link", { name: "Safes" }));
+    expect(document.title).toBe("Safes · Cash Counter");
+    await user.click(screen.getByRole("link", { name: /Office/ }));
+    expect(document.title).toBe("Safes · Cash Counter");
   });
 });
 
@@ -54,17 +72,14 @@ describe("counting a till", () => {
 
     expect(field("€50 total")).toHaveValue("150.00");
     expect(screen.getByTestId("total-cash")).toHaveTextContent("€254.00");
+    expect(screen.getByTestId("to-bank")).toHaveTextContent("€154.00");
 
-    // €154 to bank: 3 × €50, then no €20 fits… the breakdown lists what goes
+    // 154 to bank: three 50s, no 20 fits, two 2-euro coins
     const bank = screen.getByRole("table");
     expect(within(bank).getByRole("row", { name: /€50 × 3 €150.00/ })).toBeInTheDocument();
     expect(within(bank).getByRole("row", { name: /Total €154.00/ })).toBeInTheDocument();
 
-    expect(cashupStore.get().tills["till-1"]?.inputs["2"]).toEqual({
-      qty: "12",
-      total: "24.00",
-      weight: "102",
-    });
+    expect(cashupStore.get().tills["till-1"]?.rows["200"]).toEqual({ qty: 12 });
   });
 
   it("works a quantity out of a typed total, including one below 1 and with a comma", async () => {
@@ -74,38 +89,130 @@ describe("counting a till", () => {
     expect(field("€0.50 quantity")).toHaveValue("1");
 
     await user.type(field("€0.20 total"), "1,60");
-    expect(field("€0.20 total")).toHaveValue("1.60");
     expect(field("€0.20 quantity")).toHaveValue("8");
+
+    // Once left, the field shows the amount in full.
+    await user.type(field("€50 total"), "150");
+    await user.tab();
+    expect(field("€50 total")).toHaveValue("150.00");
   });
 
-  it("marks a total that is less than one piece", async () => {
+  it("replaces what a field holds when typing into it again", async () => {
+    const user = await open("Till 1");
+    await user.type(field("€50 quantity"), "12");
+    await user.tab();
+
+    await user.click(field("€50 quantity"));
+    await user.keyboard("7");
+    expect(field("€50 quantity")).toHaveValue("7");
+  });
+
+  it("says what is wrong with a total, but only once the typing is over", async () => {
+    const user = await open("Till 1");
+
+    // 5.00 in 2-euro coins cannot be. While it is being typed, nothing complains:
+    // it could be on its way to 50.
+    await user.type(field("€2 total"), "5");
+    expect(field("€2 total")).toBeValid();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await user.tab();
+    expect(field("€2 total")).toBeInvalid();
+    expect(field("€2 total")).toHaveValue("5");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This total is not a whole number of €2 coins.",
+    );
+    expect(field("€2 total")).toHaveAccessibleDescription(
+      "This total is not a whole number of €2 coins.",
+    );
+    // What can be counted is counted: two coins.
+    expect(field("€2 quantity")).toHaveValue("2");
+    expect(screen.getByTestId("total-cash")).toHaveTextContent("€4.00");
+
+    // Putting it right clears the complaint.
+    await user.click(field("€2 total"));
+    await user.keyboard("6");
+    await user.tab();
+    expect(field("€2 total")).toBeValid();
+    expect(field("€2 total")).toHaveValue("6.00");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("names notes as notes when their total cannot be", async () => {
     const user = await open("Till 1");
     await user.type(field("€5 total"), "3");
-    expect(field("€5 total")).toBeInvalid();
+    await user.tab();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This total is not a whole number of €5 notes.",
+    );
     expect(field("€10 total")).toBeValid();
   });
 
-  it("moves along the row and down with Enter", async () => {
+  it("moves down the column with Enter, and puts the keyboard away at the end", async () => {
     const user = await open("Till 1");
 
     await user.click(field("€200 quantity"));
-    await user.keyboard("{Enter}");
-    expect(field("€200 total")).toHaveFocus();
-    await user.keyboard("{Enter}");
+    await user.keyboard("2{Enter}");
     expect(field("€100 quantity")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(field("€50 quantity")).toHaveFocus();
+
+    await user.click(field("€0.02 total"));
+    await user.keyboard("{Enter}");
+    expect(field("€0.01 total")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(document.body).toHaveFocus();
   });
 
-  it("warns when the float cannot be built exactly, and stops once it can", async () => {
+  it("says how far a till is from its float without calling it an error", async () => {
+    const user = await open("Till 1");
+    await user.type(field("€50 quantity"), "1");
+
+    expect(screen.getByText("€50.00 short of the float")).toBeInTheDocument();
+    expect(screen.queryByText(/cannot make a float/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("to-bank")).toHaveTextContent("€0.00");
+
+    await user.type(field("€50 quantity"), "3");
+    expect(screen.queryByText(/short of the float/)).not.toBeInTheDocument();
+  });
+
+  it("says nothing about the float of a till that is still empty", async () => {
+    await open("Till 1");
+    expect(screen.queryByText(/short of the float/)).not.toBeInTheDocument();
+  });
+
+  it("warns when no choice of the pieces makes the float, and says what the nearest is", async () => {
     const user = await open("Till 1");
 
-    await user.type(field("€50 quantity"), "3"); // €150: bank €50, float €100
-    expect(screen.queryByText(/Cannot build an exact float/)).not.toBeInTheDocument();
+    await user.type(field("€50 quantity"), "3"); // 150: bank 50, float 100
+    expect(screen.queryByText(/cannot make a float/)).not.toBeInTheDocument();
 
     const float = field("Float target (€)");
     await user.clear(float);
-    await user.type(float, "75"); // not possible with €50 notes
-    expect(screen.getByText(/Cannot build an exact float of €75.00/)).toBeInTheDocument();
-    expect(cashupStore.get().floatAmounts["till-1"]).toBe(75);
+    await user.type(float, "75"); // not possible with 50s
+    expect(
+      screen.getByText(
+        "These notes and coins cannot make a float of exactly €75.00. The nearest is €100.00, €25.00 over.",
+      ),
+    ).toBeInTheDocument();
+    expect(cashupStore.get().floats["till-1"]).toBe(7500);
+
+    // A float they can make ends the warning.
+    await user.clear(float);
+    await user.type(float, "50");
+    expect(screen.queryByText(/cannot make a float/)).not.toBeInTheDocument();
+  });
+
+  it("finds a float that banking the largest notes first would miss", async () => {
+    const user = await open("Till 1");
+    // 160 with a float of 100: bank the three 20s and keep the two 50s.
+    await user.type(field("€50 quantity"), "2");
+    await user.type(field("€20 quantity"), "3");
+
+    expect(screen.queryByText(/cannot make a float/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("to-bank")).toHaveTextContent("€60.00");
+    const bank = screen.getByRole("table");
+    expect(within(bank).getByRole("row", { name: /€20 × 3 €60.00/ })).toBeInTheDocument();
   });
 
   it("accepts a float with decimals", async () => {
@@ -114,7 +221,7 @@ describe("counting a till", () => {
     await user.clear(float);
     await user.type(float, "100.50");
     expect(float).toHaveValue("100.50");
-    expect(cashupStore.get().floatAmounts["till-1"]).toBe(100.5);
+    expect(cashupStore.get().floats["till-1"]).toBe(10050);
   });
 
   it("folds the breakdowns away and back", async () => {
@@ -131,19 +238,55 @@ describe("counting a till", () => {
     expect(screen.getAllByRole("table")).toHaveLength(2);
   });
 
-  it("counts coins by weight once weights are switched on", async () => {
-    const user = await open("Till 1");
-    expect(screen.queryByLabelText("€2 weight in grams")).not.toBeInTheDocument();
+  describe("by weight", () => {
+    async function openWithWeights() {
+      const user = await open("Till 1");
+      expect(screen.queryByLabelText("€2 weight in grams")).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "More options" }));
+      await user.click(screen.getByRole("switch", { name: "Show weight" }));
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      return user;
+    }
 
-    await user.click(screen.getByRole("button", { name: "More options" }));
-    await user.click(screen.getByRole("switch", { name: "Show weight" }));
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    it("counts coins once weights are switched on", async () => {
+      const user = await openWithWeights();
 
-    await user.type(field("€2 weight in grams"), "85"); // 10 coins of 8.5 g
-    expect(field("€2 quantity")).toHaveValue("10");
-    expect(field("€2 total")).toHaveValue("20.00");
-    expect(field("€50 weight in grams")).toBeDisabled();
-    expect(settingsStore.get().showWeight).toBe(true);
+      await user.type(field("€2 weight in grams"), "85"); // 10 coins of 8.5 g
+      expect(field("€2 quantity")).toHaveValue("10");
+      expect(field("€2 total")).toHaveValue("20.00");
+      expect(field("€50 weight in grams")).toBeDisabled();
+      expect(settingsStore.get().showWeight).toBe(true);
+    });
+
+    it("takes a reading a little under as the full count", async () => {
+      const user = await openWithWeights();
+      // seven 20c coins weigh 40.18 g
+      await user.type(field("€0.20 weight in grams"), "40.1");
+      await user.tab();
+      expect(field("€0.20 quantity")).toHaveValue("7");
+      expect(field("€0.20 weight in grams")).toBeValid();
+      expect(field("€0.20 weight in grams")).toHaveValue("40.1");
+    });
+
+    it("asks for another look when a reading falls between two counts", async () => {
+      const user = await openWithWeights();
+      await user.type(field("€2 weight in grams"), "90"); // 10.6 coins
+      // Still in the same row (its total): nothing is said until the row is left.
+      await user.tab();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      await user.tab();
+      expect(field("€2 weight in grams")).toBeInvalid();
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "This weight is between 10 and 11 coins. Weigh again, or type the quantity.",
+      );
+
+      // With the weights hidden again there is nothing left to correct.
+      await user.click(screen.getByRole("button", { name: "More options" }));
+      await user.click(screen.getByRole("switch", { name: "Show weight" }));
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(field("€2 total")).toBeValid();
+    });
   });
 
   it("clears the till only after asking", async () => {
@@ -151,13 +294,23 @@ describe("counting a till", () => {
     await user.type(field("€50 quantity"), "3");
 
     await user.click(screen.getByRole("button", { name: "Clear all" }));
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const question = screen.getByRole("dialog", { name: "Clear all" });
+    expect(question).toHaveTextContent(
+      "Clear everything counted in Till 1? This cannot be undone.",
+    );
+    await user.click(within(question).getByRole("button", { name: "Cancel" }));
     expect(field("€50 quantity")).toHaveValue("3");
 
     await user.click(screen.getByRole("button", { name: "Clear all" }));
-    await user.click(screen.getByRole("button", { name: "Yes" }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Clear all" })).getByRole("button", {
+        name: "Clear all",
+      }),
+    );
     expect(field("€50 quantity")).toHaveValue("");
     expect(screen.getByTestId("total-cash")).toHaveTextContent("€0.00");
+    // The count that was just cleared stays in the history.
+    expect(historyStore.get().tills.map((point) => point.pieces["5000"])).toEqual([3]);
   });
 
   it("goes back to the list", async () => {
@@ -172,15 +325,21 @@ describe("counting a till", () => {
     expect(screen.getByRole("link", { name: /Till 1/ })).toBeInTheDocument();
     expect(window.location.hash).toBe("#/tills");
   });
+
+  it("shows the list for an address that cannot be read at all", () => {
+    window.history.replaceState(null, "", "#/tills/50%");
+    render(<App />);
+    expect(screen.getByRole("link", { name: /Till 1/ })).toBeInTheDocument();
+  });
 });
 
 describe("counting a safe", () => {
   it("adds up rolls, loose pieces and other items", async () => {
-    const user = await open("Office", "Safe");
+    const user = await open("Office", "Safes");
 
-    await user.type(field("€2 rolls"), "4"); // 4 × 25 × €2 = €200
-    await user.type(field("€0.50 loose"), "13"); // €6.50
-    await user.type(field("€20 loose"), "15"); // €300
+    await user.type(field("€2 rolls"), "4"); // 4 × 25 × 2.00 = 200.00
+    await user.type(field("€0.50 loose"), "13"); // 6.50
+    await user.type(field("€20 loose"), "15"); // 300.00
     await user.type(field("Other item 1 name"), "Vouchers");
     await user.type(field("Other item 1 value"), "35.5");
 
@@ -195,12 +354,34 @@ describe("counting a safe", () => {
     // A new empty row is ready for the next item.
     expect(field("Other item 2 name")).toHaveValue("");
     expect(cashupStore.get().safes["safe-1"]?.others).toEqual([
-      expect.objectContaining({ name: "Vouchers", value: "35.5" }),
+      expect.objectContaining({ name: "Vouchers", cents: 3550 }),
     ]);
+
+    // Left alone, the value shows in full.
+    await user.tab();
+    expect(field("Other item 1 value")).toHaveValue("35.50");
+  });
+
+  it("says how many coins a roll holds, in plain sight and to screen readers", async () => {
+    await open("Office", "Safes");
+    expect(screen.getByText("× 25", { selector: "#safe-200-roll *" })).toBeInTheDocument();
+    expect(field("€2 rolls")).toHaveAccessibleDescription("25 per roll");
+    expect(field("€0.05 rolls")).toHaveAccessibleDescription("50 per roll");
+  });
+
+  it("moves down the column with Enter", async () => {
+    const user = await open("Office", "Safes");
+    await user.click(field("€2 rolls"));
+    await user.keyboard("4{Enter}");
+    expect(field("€1 rolls")).toHaveFocus();
+
+    await user.click(field("€5 loose"));
+    await user.keyboard("{Enter}");
+    expect(field("€2 loose")).toHaveFocus();
   });
 
   it("keeps the typed-in row in place while it becomes an item", async () => {
-    const user = await open("Office", "Safe");
+    const user = await open("Office", "Safes");
     const name = field("Other item 1 name");
     await user.type(name, "Cheque");
     expect(name).toHaveFocus();
@@ -208,7 +389,7 @@ describe("counting a safe", () => {
   });
 
   it("removes an other item after asking", async () => {
-    const user = await open("Office", "Safe");
+    const user = await open("Office", "Safes");
     expect(screen.getByText("No other items added.")).toBeInTheDocument();
 
     await user.type(field("Other item 1 name"), "Vouchers");
@@ -220,23 +401,45 @@ describe("counting a safe", () => {
     expect(cashupStore.get().safes["safe-1"]?.others).toEqual([]);
   });
 
-  it("clears everything with the button at the bottom", async () => {
-    const user = await open("Office", "Safe");
+  it("clears everything after asking, the same way a till does", async () => {
+    const user = await open("Office", "Safes");
     await user.type(field("€2 rolls"), "4");
     await user.type(field("Other item 1 name"), "Vouchers");
 
-    await user.click(screen.getAllByRole("button", { name: "Clear all" }).at(-1)!);
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Clear all" }));
+    // One way to clear, in the header, as on a till.
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    const question = screen.getByRole("dialog", { name: "Clear all" });
+    expect(question).toHaveTextContent(
+      "Clear everything counted in Office? This cannot be undone.",
+    );
+    await user.click(within(question).getByRole("button", { name: "Clear all" }));
 
     expect(field("€2 rolls")).toHaveValue("");
     expect(screen.getByTestId("grand-total")).toHaveTextContent("€0.00");
   });
 
   it("shows the safe's total in the list", async () => {
-    const user = await open("Office", "Safe");
+    const user = await open("Office", "Safes");
     await user.type(field("€2 rolls"), "1");
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(await screen.findByRole("link", { name: /Office/ })).toHaveTextContent("€50.00");
+  });
+});
+
+describe("moving between screens", () => {
+  it("takes keyboard focus to the new screen, and back to where it came from", async () => {
+    const user = await open("Till 2");
+    expect(screen.getByRole("heading", { level: 1, name: "Till 2" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByRole("link", { name: /Till 2/ })).toHaveFocus();
+  });
+
+  it("leaves focus on the tab when switching between tills and safes", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("link", { name: "Safes" }));
+    expect(screen.getByRole("link", { name: "Safes" })).toHaveFocus();
   });
 });
 
@@ -259,6 +462,7 @@ describe("settings", () => {
     await user.clear(name);
     await user.type(name, "Drive-through{Enter}");
     expect(configStore.get().tills[3]?.name).toBe("Drive-through");
+    expect(screen.getByRole("button", { name: "Rename Drive-through" })).toHaveFocus();
 
     await user.click(screen.getByRole("button", { name: "Remove Till 2" }));
     await user.click(screen.getByRole("button", { name: "Remove" }));
@@ -269,6 +473,30 @@ describe("settings", () => {
     ]);
   });
 
+  it("ends a rename with the tick, and stays ended", async () => {
+    const user = await openSettings();
+    await user.click(screen.getByRole("button", { name: "Rename Till 1" }));
+    const name = screen.getByLabelText("Name of Till 1");
+    await user.clear(name);
+    await user.type(name, "Front");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(configStore.get().tills[0]?.name).toBe("Front");
+    // The field is gone and the pencil is back, with the keyboard on it.
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rename Front" })).toHaveFocus();
+  });
+
+  it("gives a rename up with Escape, without closing Settings", async () => {
+    const user = await openSettings();
+    await user.click(screen.getByRole("button", { name: "Rename Till 1" }));
+    await user.type(screen.getByLabelText("Name of Till 1"), " and a half{Escape}");
+
+    expect(configStore.get().tills[0]?.name).toBe("Till 1");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
+  });
+
   it("puts the old name back when a name is left empty", async () => {
     const user = await openSettings();
     await user.click(screen.getByRole("button", { name: "Rename Till 1" }));
@@ -277,12 +505,22 @@ describe("settings", () => {
     expect(configStore.get().tills[0]?.name).toBe("Till 1");
   });
 
+  it("keeps a new name when focus simply moves on", async () => {
+    const user = await openSettings();
+    await user.click(screen.getByRole("button", { name: "Rename Till 1" }));
+    await user.type(screen.getByLabelText("Name of Till 1"), "!");
+    await user.click(screen.getByRole("button", { name: "Add safe" }));
+
+    expect(configStore.get().tills[0]?.name).toBe("Till 1!");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
   it("cannot remove the only safe", async () => {
     await openSettings();
     expect(screen.getByRole("button", { name: "Remove Office" })).toBeDisabled();
   });
 
-  it("switches language", async () => {
+  it("switches language, and the tills nobody has renamed follow", async () => {
     syncSettingsToPage();
     const user = await openSettings();
 
@@ -290,6 +528,23 @@ describe("settings", () => {
     expect(await screen.findByRole("heading", { name: "Ajustes" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("es");
     expect(settingsStore.get().language).toBe("es");
+    expect(screen.getByRole("link", { name: /Caja 1/ })).toBeInTheDocument();
+  });
+
+  it("writes decimals the way the language does", async () => {
+    syncSettingsToPage();
+    settingsStore.set((settings) => ({ ...settings, language: "es" }));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole("link", { name: /Caja 1/ }));
+
+    const total = field("Total de 0,50 €");
+    expect(total).toHaveAttribute("placeholder", "0,00");
+    await user.type(total, "12.5");
+    expect(total).toHaveValue("12,5");
+    await user.tab();
+    expect(total).toHaveValue("12,50");
+    expect(field("Cantidad de 0,50 €")).toHaveValue("25");
   });
 
   it("switches between light, dark and the system's appearance", async () => {
@@ -307,30 +562,143 @@ describe("settings", () => {
     await openSettings();
     expect(screen.getByText(/Version \d+\.\d+\.\d+ \(\w+\)/)).toBeInTheDocument();
   });
+
+  describe("your data", () => {
+    const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+    it("restores a backup after asking, and says when it was saved", async () => {
+      setTillRow("till-1", "5000", { qty: 3 });
+      const backup = createBackup(new Date(2026, 11, 5, 23, 0));
+      const file = new File([JSON.stringify(backup)], "cash-counter-2026-12-05.json", {
+        type: "application/json",
+      });
+      // Since then the till has been counted again.
+      setTillRow("till-1", "5000", { qty: 9 });
+
+      const user = await openSettings();
+      await user.upload(fileInput(), file);
+      const question = await screen.findByRole("dialog", { name: "Restore a backup" });
+      expect(question).toHaveTextContent("the backup saved on Dec 5, 2026, 11:00 PM");
+      expect(cashupStore.get().tills["till-1"]?.rows["5000"]?.qty).toBe(9);
+
+      await user.click(within(question).getByRole("button", { name: "Restore" }));
+      expect(cashupStore.get().tills["till-1"]?.rows["5000"]?.qty).toBe(3);
+      // Answering the question leaves Settings open, with a word that it worked.
+      expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("Backup restored.");
+    });
+
+    it("leaves everything alone when the question is answered with Cancel", async () => {
+      const file = new File([JSON.stringify(createBackup())], "backup.json", {
+        type: "application/json",
+      });
+      setTillRow("till-1", "5000", { qty: 9 });
+
+      const user = await openSettings();
+      await user.upload(fileInput(), file);
+      const question = await screen.findByRole("dialog", { name: "Restore a backup" });
+      await user.click(within(question).getByRole("button", { name: "Cancel" }));
+      expect(cashupStore.get().tills["till-1"]?.rows["5000"]?.qty).toBe(9);
+      expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
+    });
+
+    it("says so when a file is not a backup", async () => {
+      const user = await openSettings();
+      await user.upload(
+        fileInput(),
+        new File(['{"holiday":"photos"}'], "other.json", { type: "application/json" }),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "That file is not a Cash Counter backup.",
+      );
+      expect(screen.queryByRole("dialog", { name: "Restore a backup" })).not.toBeInTheDocument();
+    });
+
+    it("deletes everything after asking", async () => {
+      setTillRow("till-1", "5000", { qty: 3 });
+      setSafeRow("safe-1", "200", { rolls: 1, loose: 0 });
+      const user = await openSettings();
+
+      await user.click(screen.getByRole("button", { name: "Delete all data" }));
+      const question = screen.getByRole("dialog", { name: "Delete all data" });
+      expect(question).toHaveTextContent("This cannot be undone.");
+      await user.click(within(question).getByRole("button", { name: "Delete all data" }));
+
+      expect(cashupStore.get()).toEqual({ tills: {}, safes: {}, floats: {} });
+      expect(historyStore.get()).toEqual({ tills: [], safes: [] });
+      expect(screen.getByRole("link", { name: /Till 1/ })).toHaveTextContent("€0.00");
+    });
+
+    it("saves a backup as a file", async () => {
+      const createObjectURL = vi.fn<(file: Blob) => string>(() => "blob:backup");
+      vi.stubGlobal(
+        "URL",
+        Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn<(url: string) => void>() }),
+      );
+      let downloaded: string | undefined;
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        downloaded = this.download;
+      });
+
+      setTillRow("till-1", "5000", { qty: 3 });
+      const user = await openSettings();
+      await user.click(screen.getByRole("button", { name: "Save a backup" }));
+
+      expect(downloaded).toMatch(/^cash-counter-\d{4}-\d{2}-\d{2}\.json$/);
+      const file = createObjectURL.mock.calls[0]![0];
+      const saved = JSON.parse(await file.text()) as ReturnType<typeof createBackup>;
+      expect(saved.app).toBe("cash-counter");
+      expect(saved.cashup.tills["till-1"]?.rows["5000"]).toEqual({ qty: 3 });
+
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    });
+  });
 });
 
 describe("history", () => {
+  const day = 24 * 60 * 60 * 1000;
+  const at = new Date(2026, 11, 5, 23, 0).getTime();
+
   it("says so when nothing has been counted yet", async () => {
     const user = await open("Till 1");
     await user.click(screen.getByRole("button", { name: "More options" }));
     await user.click(screen.getByRole("button", { name: "View history" }));
     expect(screen.getByText("No historical data available")).toBeInTheDocument();
+    // Nothing to choose between yet either.
+    expect(screen.queryByRole("combobox", { name: "Show" })).not.toBeInTheDocument();
+  });
+
+  it("is one tap away from the lists, and leads back to them", async () => {
+    setTillRow("till-1", "5000", { qty: 3 });
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("link", { name: "History" }));
+    expect(screen.getByRole("heading", { name: "History" })).toHaveFocus();
+    expect(document.title).toBe("History · Cash Counter");
+    expect(screen.getByRole("slider")).toHaveAttribute(
+      "aria-valuetext",
+      expect.stringContaining("€150.00"),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByRole("link", { name: /Till 1/ })).toBeInTheDocument();
   });
 
   it("plots the counts and reads them out point by point", async () => {
-    const day = 24 * 60 * 60 * 1000;
-    const at = new Date(2026, 11, 5, 23, 0).getTime();
-    const entry = (timestamp: number, total: string) => ({
-      timestamp,
-      cashupStates: {
-        tills: { "till-1": { inputs: { "50": { qty: "1", total } }, lastUpdated: timestamp } },
-        safes: {},
-        floatAmounts: {},
-      },
+    historyStore.set({
+      tills: [
+        { timestamp: at - 2 * day, pieces: { "5000": 12 } },
+        { timestamp: at - day, pieces: { "5000": 13 } },
+        { timestamp: at, pieces: { "5000": 14 } },
+      ],
+      safes: [],
     });
-    historyStore.set([entry(at - 2 * day, "600"), entry(at - day, "650"), entry(at, "700")]);
 
-    window.history.replaceState(null, "", "#/tills/till-1/history");
+    window.history.replaceState(null, "", "#/history");
     const user = userEvent.setup();
     render(<App />);
 
@@ -352,11 +720,42 @@ describe("history", () => {
     expect(rows[1]).toHaveTextContent("€700.00");
 
     // One denomination instead of the total.
-    await user.selectOptions(screen.getByRole("combobox", { name: "Show" }), "20");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Show" }), "€20");
     expect(screen.getByRole("figure")).toHaveTextContent("€20 in all tills");
     expect(screen.getByRole("slider")).toHaveAttribute(
       "aria-valuetext",
       expect.stringContaining("€0.00"),
     );
+  });
+
+  it("opens on the safes when it is reached from one, and can switch to the tills", async () => {
+    historyStore.set({
+      tills: [{ timestamp: at, pieces: { "5000": 14 } }],
+      safes: [
+        { timestamp: at - day, cents: 120000 },
+        { timestamp: at, cents: 125050 },
+      ],
+    });
+    const user = await open("Office", "Safes");
+    await user.click(screen.getByRole("button", { name: "More options" }));
+    await user.click(screen.getByRole("button", { name: "View history" }));
+
+    expect(screen.getByRole("figure")).toHaveTextContent("Total in all safes");
+    expect(screen.getByRole("slider")).toHaveAttribute(
+      "aria-valuetext",
+      expect.stringContaining("€1,250.50"),
+    );
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Show" }), "All tills");
+    expect(screen.getByRole("figure")).toHaveTextContent("Total cash in all tills");
+  });
+
+  it("says so for the safes alone when only tills have been counted", async () => {
+    historyStore.set({ tills: [{ timestamp: at, pieces: { "5000": 14 } }], safes: [] });
+    window.history.replaceState(null, "", "#/history/safes");
+    render(<App />);
+
+    expect(screen.getByText("No historical data available")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Show" })).toHaveValue("safes");
   });
 });

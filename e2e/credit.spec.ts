@@ -1,14 +1,18 @@
 import { expect, openItem, test } from "./fixtures";
 
-test("the footer credits the author and links to their GitHub profile", async ({ page }) => {
-  await page.goto("./");
-  const footer = page.getByRole("contentinfo");
-  await expect(footer).toContainText("Made by");
+test(
+  "the footer credits the author and links to their GitHub profile",
+  { tag: "@smoke" },
+  async ({ page }) => {
+    await page.goto("./");
+    const footer = page.getByRole("contentinfo");
+    await expect(footer).toContainText("Made by");
 
-  const link = footer.getByRole("link");
-  await expect(link).not.toBeEmpty();
-  await expect(link).toHaveAttribute("href", /^https:\/\/github\.com\/[\w-]+$/);
-});
+    const link = footer.getByRole("link");
+    await expect(link).not.toBeEmpty();
+    await expect(link).toHaveAttribute("href", /^https:\/\/github\.com\/[\w-]+$/);
+  },
+);
 
 test("it is there on every screen", async ({ page }) => {
   await openItem(page, "Till 1");

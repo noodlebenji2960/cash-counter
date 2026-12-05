@@ -2,6 +2,7 @@
 
 import i18n, { resolveLanguage } from "../i18n";
 import type { Settings } from "../domain/types";
+import { duration } from "./motion";
 import { settingsStore } from "./stores";
 
 /**
@@ -17,8 +18,6 @@ function pageBackground(): string {
   return colour;
 }
 
-/** A little longer than the colour transition in base.css (--dur-slow). */
-const THEME_SWITCH_MS = 400;
 let switchTimer: number | undefined;
 
 function applyTheme(theme: Settings["theme"], animate: boolean): void {
@@ -29,9 +28,10 @@ function applyTheme(theme: Settings["theme"], animate: boolean): void {
     // For a moment every colour is allowed to ease over instead of snapping.
     root.classList.add("theme-switching");
     window.clearTimeout(switchTimer);
+    // Until the colour transition in base.css has finished, and a moment more.
     switchTimer = window.setTimeout(
       () => root.classList.remove("theme-switching"),
-      THEME_SWITCH_MS,
+      duration("--dur-slow") + 50,
     );
   }
 

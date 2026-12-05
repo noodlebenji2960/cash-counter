@@ -1,11 +1,8 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { motionAllowed } from "../state/motion";
+import { duration, motionAllowed } from "../state/motion";
 import "./Dialog.css";
-
-/** How long the sheet takes to leave. Dialog.css uses the same time for the exit animation. */
-const EXIT_MS = 180;
 
 type Props = {
   open: boolean;
@@ -18,7 +15,7 @@ type Props = {
 
 /**
  * Anything shown over the page. Built on the browser's own <dialog>, which traps focus,
- * closes on Escape and on the phone's Back gesture, and hides the page from screen readers.
+ * closes on Escape (and on Android's Back), and hides the page from screen readers.
  * It slides in, and slides out again before it really closes.
  */
 export function Dialog({ open, title, onClose, children, footer }: Props) {
@@ -46,12 +43,13 @@ export function Dialog({ open, title, onClose, children, footer }: Props) {
     } else if (phase === "closed") {
       if (dialog.open) dialog.close();
     } else {
-      // A timer, not `animationend`: it cannot be missed. Close before dropping the "leaving"
-      // look, or the sheet would start its entrance again for a frame.
+      // A timer as long as the exit animation in Dialog.css, not `animationend`: it cannot
+      // be missed. Close before dropping the "leaving" look, or the sheet would start its
+      // entrance again for a frame.
       const timer = window.setTimeout(() => {
         dialog.close();
         setPhase("closed");
-      }, EXIT_MS);
+      }, duration("--dur-exit"));
       return () => window.clearTimeout(timer);
     }
   }, [phase]);
@@ -64,9 +62,14 @@ export function Dialog({ open, title, onClose, children, footer }: Props) {
       ref={ref}
       className={`dialog ${phase === "leaving" ? "dialog--leaving" : ""}`}
       aria-labelledby={titleId}
-      onClose={onClose}
-      // Escape and the Back gesture ask to close: answer with the animated way out.
+      // React hands these two events up to the sheets around this one as well: a question
+      // asked from inside Settings must not close Settings when it is answered.
+      onClose={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      // Escape (or Android's Back) asks to close: answer with the animated way out.
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
       }}

@@ -20,7 +20,8 @@ export function ScreenHeader({ title, subtitle, onBack, children }: Props) {
         <ArrowLeft aria-hidden="true" />
       </button>
       <div className="screen-header__title">
-        <h1>{title}</h1>
+        {/* Focusable by script only: it is where focus lands on arriving at the screen. */}
+        <h1 tabIndex={-1}>{title}</h1>
         {subtitle && <p className="muted">{subtitle}</p>}
       </div>
       {children}

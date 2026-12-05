@@ -9,7 +9,7 @@ test.describe("before answering", () => {
     await expect(banner).toBeVisible();
 
     // Using the app without answering sends nothing.
-    await page.getByRole("link", { name: "Safe", exact: true }).click();
+    await page.getByRole("link", { name: "Safes", exact: true }).click();
     expect(googleRequests).toEqual([]);
     expect(await queued(page)).toEqual([]);
     expect(await page.evaluate(() => document.cookie)).not.toContain("_ga");
@@ -42,6 +42,45 @@ test.describe("before answering", () => {
     const dialog = page.getByRole("dialog", { name: "Privacy" });
     await expect(dialog).toContainText("They are never sent anywhere.");
     await expect(dialog).toContainText("Google Analytics");
+  });
+
+  test("the privacy sheet opens like every other sheet, not pinned to the top", async ({
+    page,
+  }) => {
+    await page.goto("./");
+    // Where a sheet normally sits on this screen: the one from Settings.
+    const settled = async (name: string) => {
+      const sheet = page.getByRole("dialog", { name });
+      await expect(sheet).toBeVisible();
+      let last = "";
+      await expect
+        .poll(async () => {
+          const box = JSON.stringify(await sheet.boundingBox());
+          const still = box === last;
+          last = box;
+          return still;
+        })
+        .toBe(true);
+      return (await sheet.boundingBox())!;
+    };
+
+    await page.getByRole("button", { name: "Privacy details" }).click();
+    const fromBanner = await settled("Privacy");
+    await page
+      .getByRole("dialog", { name: "Privacy" })
+      .getByRole("button", { name: "Close" })
+      .click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+
+    const viewport = page.viewportSize()!;
+    // Clear of the top edge, no wider than a sheet is, and centred sideways.
+    expect(fromBanner.y).toBeGreaterThan(0);
+    expect(fromBanner.width).toBeLessThanOrEqual(600);
+    expect(Math.abs(fromBanner.x * 2 + fromBanner.width - viewport.width)).toBeLessThanOrEqual(1);
+    // On a phone it rises from the bottom edge.
+    if (viewport.width < 640) {
+      expect(Math.abs(fromBanner.y + fromBanner.height - viewport.height)).toBeLessThanOrEqual(1);
+    }
   });
 
   test("does not ask a browser that sends Do Not Track", async ({ browser, baseURL }) => {

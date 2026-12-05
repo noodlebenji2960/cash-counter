@@ -36,14 +36,14 @@ export function PrivacyDialog({ open, onClose }: Props) {
       <ul className="privacy__links">
         {hasAnalytics && (
           <li>
-            <a href={GOOGLE_DATA_USE} target="_blank" rel="noreferrer">
+            <a className="text-link" href={GOOGLE_DATA_USE} target="_blank" rel="noreferrer">
               {t("privacyGoogleLink")}
             </a>
           </li>
         )}
         {repository && (
           <li>
-            <a href={repository} target="_blank" rel="noreferrer">
+            <a className="text-link" href={repository} target="_blank" rel="noreferrer">
               {t("privacyProjectLink")}
             </a>
           </li>

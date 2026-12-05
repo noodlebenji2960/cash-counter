@@ -11,10 +11,6 @@
 
 .history__controls label {
   color: var(--text-2);
-  font-size: var(--text-xs);
-  font-weight: var(--strong);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .history__controls .input {
@@ -57,9 +53,6 @@
   top: 0;
   background: var(--surface);
   color: var(--text-2);
-  font-size: var(--text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .history__table th:last-child,

@@ -36,13 +36,14 @@
   stroke-width: 2;
   stroke-linejoin: miter;
   stroke-dasharray: 1;
-  animation: chart-draw 700ms var(--ease-out) backwards;
+  animation: chart-draw var(--dur-draw) var(--ease-out) backwards;
 }
 
+/* The fill follows the line in. */
 .chart__area {
   fill: var(--series-1);
   opacity: 0.12;
-  animation: chart-area 500ms var(--ease-out) 300ms backwards;
+  animation: chart-area var(--dur-slow) var(--ease-out) var(--dur-slow) backwards;
 }
 
 /* Square markers, each ringed in the surface colour so it stays readable on the line. */
@@ -54,7 +55,7 @@
   transform-origin: center;
   /* --at is how far along the line the marker sits (0 to 1): it appears as the line arrives. */
   animation: chart-dot var(--dur) var(--ease-out) backwards;
-  animation-delay: calc(var(--at, 0) * 600ms);
+  animation-delay: calc(var(--at, 0) * var(--dur-draw));
 }
 
 .chart__dot--active {
@@ -91,8 +92,8 @@
   stroke-linejoin: bevel; /* mitred, the halo grows spikes at every corner of a digit */
   paint-order: stroke;
   font-size: 12px;
-  font-weight: 700;
-  animation: fade-in var(--dur-slow) var(--ease-out) 600ms backwards;
+  font-weight: var(--bold);
+  animation: fade-in var(--dur-slow) var(--ease-out) var(--dur-draw) backwards;
 }
 
 .chart__crosshair {

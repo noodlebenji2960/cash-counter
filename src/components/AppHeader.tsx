@@ -1,4 +1,4 @@
-import { Settings } from "lucide-react";
+import { ChartLine, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ScreenType } from "../domain/types";
 import "./AppHeader.css";
@@ -9,7 +9,7 @@ type Props = {
   onOpenSettings: () => void;
 };
 
-const TABS: ScreenType[] = ["tills", "safe"];
+const TABS: ScreenType[] = ["tills", "safes"];
 
 /** The app's name in small capitals, then the two sections as large headings to pick from. */
 export function AppHeader({ screen, onOpenSettings }: Props) {
@@ -17,7 +17,17 @@ export function AppHeader({ screen, onOpenSettings }: Props) {
   return (
     <header className="top">
       <div className="top__bar">
-        <h1 className="top__name">{t("appName")}</h1>
+        {/* Focusable by script only: it is where focus lands on coming back to a list. */}
+        <h1 className="top__name caps" tabIndex={-1}>
+          {t("appName")}
+        </h1>
+        <Link
+          className="icon-button pressable"
+          to={{ view: "history", series: screen }}
+          aria-label={t("history")}
+        >
+          <ChartLine aria-hidden="true" />
+        </Link>
         <button
           type="button"
           className="icon-button"
@@ -32,7 +42,7 @@ export function AppHeader({ screen, onOpenSettings }: Props) {
           <Link
             key={tab}
             className="top__tab pressable"
-            to={{ screen: tab, view: "list" }}
+            to={{ view: "list", screen: tab }}
             replace
             aria-current={tab === screen ? "page" : undefined}
           >

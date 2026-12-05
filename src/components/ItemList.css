@@ -11,7 +11,7 @@
 
 .tiles li {
   animation: slide-in var(--dur-slow) var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 60ms);
+  animation-delay: calc(var(--i, 0) * var(--stagger));
 }
 
 .tile {

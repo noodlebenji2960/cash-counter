@@ -29,8 +29,11 @@
   width: 6.5rem;
 }
 
+/* Cells hang from the top of their row: the fields of a row then stand level with each
+   other whether or not one of them has a note beneath it. */
 .safe__table td {
   padding: var(--space-1);
+  vertical-align: top;
 }
 
 /* A coin's row wears the colour of its bank roll: a bar and a light wash. */
@@ -50,33 +53,24 @@
   border-left-color: var(--roll);
 }
 
-.safe__table tr[data-roll="purple"] {
-  --roll: var(--roll-purple);
-}
-.safe__table tr[data-roll="yellow"] {
-  --roll: var(--roll-yellow);
-}
-.safe__table tr[data-roll="green"] {
-  --roll: var(--roll-green);
-}
-.safe__table tr[data-roll="orange"] {
-  --roll: var(--roll-orange);
-}
-.safe__table tr[data-roll="blue"] {
-  --roll: var(--roll-blue);
-}
-.safe__table tr[data-roll="pink"] {
-  --roll: var(--roll-pink);
-}
-.safe__table tr[data-roll="grey"] {
-  --roll: var(--roll-grey);
-}
-
-.safe__piece {
+/* The picture (32px tall) and the amount sit on the line of the fields beside them. */
+.safe__table .safe__piece {
+  padding-top: calc(var(--space-1) + (var(--tap) - 32px) / 2);
   line-height: 0;
 }
 
+/* How many coins make a roll, under the field that counts the rolls. */
+.safe__roll {
+  display: block;
+  padding-right: var(--space-1);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .safe__amount {
+  line-height: var(--tap);
   text-align: right;
 }
 
@@ -136,16 +130,9 @@
 .safe__totals .safe__grand {
   margin: var(--space-2) calc(var(--space-4) * -1) calc(var(--space-4) * -1);
   padding: var(--space-4);
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: var(--text-sm);
-  font-weight: var(--strong);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
-.safe__grand dd {
+.safe__totals .safe__grand dd {
   font-size: var(--text-xl);
   font-weight: var(--light);
-  letter-spacing: 0;
 }

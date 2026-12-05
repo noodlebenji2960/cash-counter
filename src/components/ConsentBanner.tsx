@@ -17,31 +17,34 @@ export function ConsentBanner() {
 
   if (consentStatus(settings.analytics) !== "undecided") return null;
   return (
-    <section className="notice" aria-label={t("analyticsTitle")}>
-      <p className="notice__text">
-        <strong>{t("analyticsTitle")}</strong>
-        {t("analyticsAsk")}{" "}
-        <button type="button" className="notice__link" onClick={() => setPrivacyOpen(true)}>
-          {t("privacyDetails")}
-        </button>
-      </p>
-      <div className="notice__actions">
-        <button
-          type="button"
-          className="button"
-          onClick={() => updateSettings({ analytics: false })}
-        >
-          {t("analyticsDecline")}
-        </button>
-        <button
-          type="button"
-          className="button"
-          onClick={() => updateSettings({ analytics: true })}
-        >
-          {t("analyticsAllow")}
-        </button>
-      </div>
+    <>
+      {/* Beside the notice, not inside it: a sheet must not take on the notice's layout. */}
       <PrivacyDialog open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
-    </section>
+      <section className="notice" aria-label={t("analyticsTitle")}>
+        <p className="notice__text">
+          <strong>{t("analyticsTitle")}</strong>
+          {t("analyticsAsk")}{" "}
+          <button type="button" className="text-link" onClick={() => setPrivacyOpen(true)}>
+            {t("privacyDetails")}
+          </button>
+        </p>
+        <div className="notice__actions">
+          <button
+            type="button"
+            className="button"
+            onClick={() => updateSettings({ analytics: false })}
+          >
+            {t("analyticsDecline")}
+          </button>
+          <button
+            type="button"
+            className="button"
+            onClick={() => updateSettings({ analytics: true })}
+          >
+            {t("analyticsAllow")}
+          </button>
+        </div>
+      </section>
+    </>
   );
 }

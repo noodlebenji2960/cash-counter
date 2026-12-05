@@ -1,112 +1,110 @@
-/** History of counts: what is kept, and the numbers the history chart draws. */
+/**
+ * The history of counts: what is kept, and the numbers the history chart draws.
+ *
+ * Tills and safes each have their own line of points. A point is written when a count
+ * changes, never when something is cleared or removed: clearing a till after counting it
+ * must not wipe that count from the record.
+ */
 
-import type { CashupStates, HistoryEntry } from "./types";
+import { denomKey, type Denomination } from "./currency";
+import type { Cents, Pieces } from "./money";
 
-export const MAX_HISTORICAL_ENTRIES = 100;
-export const MAX_HISTORICAL_AGE = 365 * 24 * 60 * 60 * 1000; // 1 year
+export const MAX_POINTS = 100;
+export const MAX_AGE = 365 * 24 * 60 * 60 * 1000; // 1 year
 
 /**
  * Changes less than this long after the previous one belong to the same count,
- * so they update its history point instead of adding one per keystroke.
+ * so they update its point instead of adding one per keystroke.
  */
 export const SESSION_GAP = 15 * 60 * 1000;
 
-// ── Retention ─────────────────────────────────────────────────────────────────
+/** A count of the tills: the pieces of each denomination in all of them together. */
+export interface TillsPoint {
+  timestamp: number;
+  pieces: Pieces;
+}
 
-/** Add an entry, dropping those older than a year and keeping only the newest 100. */
-export function applyRetentionPolicy<T extends { timestamp: number }>(
-  existing: T[],
-  newEntry: T,
-  now: number,
+/** A count of the safes: what all of them held together. */
+export interface SafesPoint {
+  timestamp: number;
+  cents: Cents;
+}
+
+export interface History {
+  tills: TillsPoint[];
+  safes: SafesPoint[];
+}
+
+export const EMPTY_HISTORY: History = { tills: [], safes: [] };
+
+// ── Recording ─────────────────────────────────────────────────────────────────
+
+/**
+ * Add the state after a change: one point per count, not per keystroke. Returns the very
+ * same list when nothing changed. Points older than a year are dropped, and only the
+ * newest hundred are kept.
+ */
+export function recordPoint<T extends { timestamp: number }>(
+  points: T[],
+  point: T,
+  same: (a: T, b: T) => boolean,
 ): T[] {
-  const filtered = existing.filter((entry) => now - entry.timestamp <= MAX_HISTORICAL_AGE);
-  const updated = [...filtered, newEntry];
-  return updated.length > MAX_HISTORICAL_ENTRIES
-    ? updated.slice(updated.length - MAX_HISTORICAL_ENTRIES)
-    : updated;
+  const last = points[points.length - 1];
+  if (last && same(last, point)) return points;
+
+  const sameCount = last !== undefined && point.timestamp - last.timestamp < SESSION_GAP;
+  const kept = (sameCount ? points.slice(0, -1) : points).filter(
+    (earlier) => point.timestamp - earlier.timestamp <= MAX_AGE,
+  );
+  return [...kept, point].slice(-MAX_POINTS);
 }
 
-/** Record the state after a change: one history point per count, not per keystroke. */
-export function recordSnapshot(
-  history: HistoryEntry[],
-  cashupStates: CashupStates,
-  now: number,
-): HistoryEntry[] {
-  const last = history[history.length - 1];
-  if (last && JSON.stringify(last.cashupStates) === JSON.stringify(cashupStates)) return history;
-
-  const sameCount = last !== undefined && now - last.timestamp < SESSION_GAP;
-  const earlier = sameCount ? history.slice(0, -1) : history;
-  return applyRetentionPolicy(earlier, { timestamp: now, cashupStates }, now);
+export function samePieces(a: TillsPoint, b: TillsPoint): boolean {
+  const keys = new Set([...Object.keys(a.pieces), ...Object.keys(b.pieces)]);
+  return [...keys].every((key) => (a.pieces[key] ?? 0) === (b.pieces[key] ?? 0));
 }
+
+export const sameCents = (a: SafesPoint, b: SafesPoint): boolean => a.cents === b.cents;
 
 // ── Chart data ────────────────────────────────────────────────────────────────
 
-export const toNumber = (val: unknown): number => {
-  const num = parseFloat(String(val ?? "0").trim());
-  return Number.isFinite(num) ? num : 0;
-};
+/** What the chart can plot: all tills, all safes, or one denomination in the tills (its key). */
+export type Series = "tills" | "safes" | (string & {});
 
-/** The part of a history entry the chart reads; loose so old or partial entries still plot. */
-type TillTotals = {
-  cashupStates: {
-    tills?: Record<string, { inputs?: Record<string, { total?: string | number }> }>;
-  };
-};
-
-/** One denomination's total across all tills, per history entry. */
-export function getDataForDenomination(data: TillTotals[], denom: string): number[] {
-  return data.map((entry) =>
-    Object.values(entry.cashupStates.tills || {}).reduce(
-      (sum, till) => sum + toNumber(till.inputs?.[denom]?.total),
-      0,
-    ),
-  );
+export interface ChartPoint {
+  timestamp: number;
+  value: Cents;
 }
 
-/** Everything in all tills, per history entry. */
-export function getTotalData(data: TillTotals[]): number[] {
-  return data.map((entry) =>
-    Object.values(entry.cashupStates.tills || {}).reduce(
-      (sum, till) =>
-        sum + Object.values(till.inputs || {}).reduce((subSum, v) => subSum + toNumber(v.total), 0),
-      0,
-    ),
-  );
-}
-
-/** Largest plotted value; 1 when there is nothing to plot, so the scale never divides by 0. */
-export function calcMaxValue(datasets: { data: number[] }[]): number {
-  const hasData = datasets.some((ds) => ds.data.length > 0);
-  if (!hasData) return 1;
-  const rawMax = Math.max(...datasets.flatMap((ds) => ds.data));
-  return Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 1;
-}
-
-/** What the chart can plot: everything, or one denomination (by its storage key). */
-export type SeriesKey = "total" | (string & {});
-
-export type HistoryPoint = { timestamp: number; value: number };
-
-export function historySeries(history: HistoryEntry[], series: SeriesKey): HistoryPoint[] {
-  const values =
-    series === "total" ? getTotalData(history) : getDataForDenomination(history, series);
-  return history.map((entry, i) => ({ timestamp: entry.timestamp, value: values[i] ?? 0 }));
+export function historySeries(
+  history: History,
+  series: Series,
+  denoms: Denomination[],
+): ChartPoint[] {
+  if (series === "safes") {
+    return history.safes.map(({ timestamp, cents }) => ({ timestamp, value: cents }));
+  }
+  const plotted = series === "tills" ? denoms : denoms.filter((d) => denomKey(d) === series);
+  return history.tills.map(({ timestamp, pieces }) => ({
+    timestamp,
+    value: plotted.reduce((sum, d) => sum + (pieces[denomKey(d)] ?? 0) * d.cents, 0),
+  }));
 }
 
 /**
- * Round axis ticks from 0 up to at least `max`: steps of 1, 2, 2.5 or 5 times a power of ten.
+ * Round axis ticks from 0 up to at least `max`: steps of 1, 2, 2.5 or 5 times a power of ten,
+ * and never a fraction (the chart counts in cents).
  */
 export function niceTicks(max: number, targetSteps = 4): number[] {
   const safeMax = Number.isFinite(max) && max > 0 ? max : 1;
   const rough = safeMax / targetSteps;
-  const magnitude = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= rough) ?? rough;
+  const magnitude = Math.max(1, 10 ** Math.floor(Math.log10(rough)));
+  const step =
+    [1, 2, 2.5, 5, 10]
+      .map((m) => m * magnitude)
+      .find((candidate) => candidate >= rough && Number.isInteger(candidate)) ?? Math.ceil(rough);
 
   const ticks: number[] = [];
-  for (let i = 0; i * step < safeMax + step; i++) {
-    // Rebuild each tick from integers so 3 × 0.1 does not print as 0.30000000000000004.
-    ticks.push(Math.round(i * step * 1e6) / 1e6);
-  }
+  for (let i = 0; i * step < safeMax + step; i++) ticks.push(i * step);
   return ticks;
 }

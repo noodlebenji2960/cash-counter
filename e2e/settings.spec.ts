@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, press, test } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("./");
@@ -12,6 +12,9 @@ test("adds, renames and removes a till", async ({ page }) => {
   await dialog.getByRole("button", { name: "Rename Till 4" }).click();
   await dialog.getByLabel("Name of Till 4").fill("Drive-through");
   await dialog.getByLabel("Name of Till 4").press("Enter");
+  // Enter ends the rename and hands the keyboard back to the pencil, without pressing it.
+  await expect(dialog.getByRole("button", { name: "Rename Drive-through" })).toBeFocused();
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
 
   await dialog.getByRole("button", { name: "Remove Till 2" }).click();
   await page
@@ -27,15 +30,57 @@ test("adds, renames and removes a till", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Drive-through/ })).toBeVisible();
 });
 
-test("switches to Spanish and stays there", async ({ page }) => {
+// The tick is a wide target with a small icon in it: both have to work.
+for (const [where, position] of [
+  ["its middle", undefined],
+  ["its edge", { x: 3, y: 3 }],
+] as const) {
+  test(`the tick ends a rename when pressed at ${where}`, async ({ page, isMobile }) => {
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await press(dialog.getByRole("button", { name: "Rename Till 1" }), isMobile);
+    await dialog.getByLabel("Name of Till 1").fill("Front");
+    await press(dialog.getByRole("button", { name: "Save", exact: true }), isMobile, position);
+
+    await expect(dialog.getByRole("button", { name: "Rename Front" })).toBeVisible();
+    // It stays ended: the press must not land on the pencil that takes the tick's place.
+    await page.waitForTimeout(400);
+    await expect(dialog.getByRole("textbox")).toHaveCount(0);
+    await expect(dialog.locator(".settings__name").first()).toHaveText("Front");
+  });
+}
+
+test("Escape gives up a rename and leaves Settings open", async ({ page }) => {
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("button", { name: "Rename Till 1" }).click();
+  await dialog.getByLabel("Name of Till 1").fill("Something else");
+  await page.keyboard.press("Escape");
+
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await expect(dialog.locator(".settings__name").first()).toHaveText("Till 1");
+  await expect(dialog).toBeVisible();
+});
+
+test("switches to Spanish at once and stays there", async ({ page }) => {
   await page.getByRole("combobox", { name: "Language" }).selectOption("es");
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  // The tills still have their first names, so those follow the language straight away.
+  await expect(page.locator(".tile__name").first()).toHaveText("Caja 1");
 
   await page.reload();
   await expect(page.getByRole("link", { name: "Cajas", exact: true })).toBeVisible();
-  // The tills still have their first-run names, so those follow the language; so do amounts.
   await expect(page.getByRole("link", { name: /Caja 1/ })).toContainText("0,00 €");
+
+  // Fields write decimals with the comma the amounts beside them use.
+  await page.getByRole("link", { name: /Caja 1/ }).click();
+  const total = page.locator("#till-50-total");
+  await expect(total).toHaveAttribute("placeholder", "0,00");
+  await total.click();
+  await page.keyboard.type("12.5");
+  await expect(total).toHaveValue("12,5");
+  await page.locator("#till-20-total").focus();
+  await expect(total).toHaveValue("12,50");
+  await expect(page.getByTestId("total-cash")).toHaveText("12,50 €");
 });
 
 test("forces the dark appearance", async ({ page }) => {

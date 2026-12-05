@@ -8,7 +8,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { formatAxisDate, formatAxisMoney, formatDateTime, formatMoney } from "../domain/format";
-import { niceTicks, type HistoryPoint } from "../domain/history";
+import { niceTicks, type ChartPoint } from "../domain/history";
 import { useLocale } from "../i18n/useLocale";
 import "./HistoryChart.css";
 
@@ -23,7 +23,7 @@ const MARKER = 8;
 const ACTIVE_MARKER = 12;
 
 type Props = {
-  points: HistoryPoint[];
+  points: ChartPoint[];
   /** What is plotted, for screen readers ("Total cash in all tills"). */
   label: string;
 };
@@ -120,17 +120,16 @@ export function HistoryChart({ points, label }: Props) {
 
   const activePoint = active === null ? undefined : points[active];
   const activeCoord = active === null ? undefined : coords[active];
-  const reading = (point: HistoryPoint) =>
+  const reading = (point: ChartPoint) =>
     `${formatDateTime(point.timestamp, locale)}: ${formatMoney(point.value, locale)}`;
 
   // The latest value is printed beside its dot, on the side the line does not come from:
-  // below when the line arrives from above, and the other way round. Flipped if that
-  // would leave the plot.
+  // below when the line arrives from above (unless that would run into the dates), and
+  // above otherwise, where the top margin always has room.
   const lastCoord = coords[coords.length - 1] ?? { x: 0, y: 0 };
   const previous = coords[coords.length - 2];
-  let labelBelow = previous !== undefined && previous.y < lastCoord.y;
-  if (labelBelow && lastCoord.y + 24 > plot.bottom) labelBelow = false;
-  if (!labelBelow && lastCoord.y - 24 < 0) labelBelow = true;
+  const labelBelow =
+    previous !== undefined && previous.y < lastCoord.y && lastCoord.y + 24 <= plot.bottom;
   const endLabelY = labelBelow ? lastCoord.y + 22 : lastCoord.y - 12;
 
   return (

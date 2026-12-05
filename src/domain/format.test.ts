@@ -1,35 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { denominations, findDenomination } from "./currency";
+import { denomKey, denominations, type Denomination } from "./currency";
 import {
   currencySymbol,
+  decimalSeparator,
   denominationFace,
   denominationLabel,
   formatAxisDate,
   formatAxisMoney,
   formatDateTime,
   formatMoney,
+  formatNumber,
 } from "./format";
 
-const denom = (value: number) => findDenomination(value)!;
+const denom = (cents: number): Denomination => denominations.find((d) => d.cents === cents)!;
 // Intl separates the amount and the sign with a no-break space in some locales.
 const plain = (text: string) => text.replace(/\s/g, " ");
 
 describe("formatMoney", () => {
-  it("follows the locale", () => {
-    expect(formatMoney(1234.5, "en-GB")).toBe("€1,234.50");
-    expect(plain(formatMoney(1234.5, "es-ES"))).toBe("1234,50 €");
+  it("writes cents as an amount, the way the locale does", () => {
+    expect(formatMoney(123450, "en-GB")).toBe("€1,234.50");
+    expect(plain(formatMoney(123450, "es-ES"))).toBe("1234,50 €");
+    expect(formatMoney(7, "en-GB")).toBe("€0.07");
+  });
+});
+
+describe("plain numbers", () => {
+  it("groups thousands the way the locale does", () => {
+    expect(formatNumber(999999, "en-GB")).toBe("999,999");
+    expect(formatNumber(999999, "es-ES")).toBe("999.999");
+  });
+
+  it("knows what separates whole from fraction", () => {
+    expect(decimalSeparator("en-GB")).toBe(".");
+    expect(decimalSeparator("es-ES")).toBe(",");
   });
 });
 
 describe("formatAxisMoney", () => {
   it("drops decimals on whole amounts and keeps them otherwise", () => {
-    expect(formatAxisMoney(200, "en-GB", 800)).toBe("€200");
-    expect(formatAxisMoney(0.25, "en-GB", 1)).toBe("€0.25");
+    expect(formatAxisMoney(20000, "en-GB", 80000)).toBe("€200");
+    expect(formatAxisMoney(25, "en-GB", 100)).toBe("€0.25");
   });
 
   it("goes compact on an axis that reaches 10,000", () => {
     // "€10K" or "€10k", depending on the locale data the runtime ships
-    expect(formatAxisMoney(10000, "en-GB", 20000)).toMatch(/^€10k$/i);
+    expect(formatAxisMoney(1_000_000, "en-GB", 2_000_000)).toMatch(/^€10k$/i);
   });
 });
 
@@ -48,16 +63,16 @@ describe("dates", () => {
 
 describe("denominations", () => {
   it("names notes and coins as amounts", () => {
-    expect(denominationLabel(denom(50), "en-GB")).toBe("€50");
-    expect(denominationLabel(denom(0.5), "en-GB")).toBe("€0.50");
-    expect(plain(denominationLabel(denom(0.05), "es-ES"))).toBe("0,05 €");
+    expect(denominationLabel(denom(5000), "en-GB")).toBe("€50");
+    expect(denominationLabel(denom(50), "en-GB")).toBe("€0.50");
+    expect(plain(denominationLabel(denom(5), "es-ES"))).toBe("0,05 €");
   });
 
   it("prints a short face on each piece", () => {
-    expect(denominationFace(denom(200), "en-GB")).toBe("200");
-    expect(denominationFace(denom(2), "en-GB")).toBe("2€");
-    expect(denominationFace(denom(0.2), "en-GB")).toBe("20c");
-    expect(denominationFace(denom(0.01), "en-GB")).toBe("1c");
+    expect(denominationFace(denom(20000), "en-GB")).toBe("200");
+    expect(denominationFace(denom(200), "en-GB")).toBe("2€");
+    expect(denominationFace(denom(20), "en-GB")).toBe("20c");
+    expect(denominationFace(denom(1), "en-GB")).toBe("1c");
   });
 
   it("takes the currency sign from Intl", () => {
@@ -71,8 +86,10 @@ describe("denominations", () => {
     expect(new Set(faces).size).toBe(denominations.length);
   });
 
-  it("lists denominations from highest to lowest (the breakdown relies on it)", () => {
-    const values = denominations.map((d) => d.value);
+  it("lists denominations from highest to lowest, each filed under its own key", () => {
+    const values = denominations.map((d) => d.cents);
     expect(values).toEqual([...values].sort((a, b) => b - a));
+    expect(new Set(denominations.map(denomKey)).size).toBe(denominations.length);
+    expect(denomKey(denom(50))).toBe("50");
   });
 });

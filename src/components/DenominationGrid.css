@@ -12,36 +12,14 @@
   gap: var(--space-2);
   padding-right: var(--space-2);
   /* The colour of the coin's bank roll, as a bar down the right edge. */
-  border-right: 6px solid transparent;
-  /* Auto scroll stops the row just below the top of the screen. */
-  scroll-margin-top: var(--space-3);
+  border-right: 6px solid var(--roll, transparent);
+  /* Auto scroll stops the row just below the strip that holds the total. */
+  scroll-margin-top: calc(var(--strip, 0rem) + env(safe-area-inset-top, 0px) + var(--space-3));
 }
 
 .grid--weight .grid__row {
   grid-template-columns: 48px minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
   gap: var(--space-1);
-}
-
-.grid__row[data-roll="purple"] {
-  border-right-color: var(--roll-purple);
-}
-.grid__row[data-roll="yellow"] {
-  border-right-color: var(--roll-yellow);
-}
-.grid__row[data-roll="green"] {
-  border-right-color: var(--roll-green);
-}
-.grid__row[data-roll="orange"] {
-  border-right-color: var(--roll-orange);
-}
-.grid__row[data-roll="blue"] {
-  border-right-color: var(--roll-blue);
-}
-.grid__row[data-roll="pink"] {
-  border-right-color: var(--roll-pink);
-}
-.grid__row[data-roll="grey"] {
-  border-right-color: var(--roll-grey);
 }
 
 /* Plain case and no letter-spacing: three headings must fit above three narrow columns. */
@@ -65,9 +43,18 @@
 }
 
 .grid__total {
-  font-weight: 700;
+  font-weight: var(--bold);
 }
 
 .grid__total::placeholder {
-  font-weight: 400;
+  font-weight: var(--regular);
+}
+
+/* What is wrong with the row, in words, under the fields it is about. */
+.grid__problem {
+  grid-column: 2 / -1;
+  padding-bottom: var(--space-1);
+  color: var(--danger);
+  font-size: var(--text-sm);
+  animation: rise-in var(--dur) var(--ease-out);
 }

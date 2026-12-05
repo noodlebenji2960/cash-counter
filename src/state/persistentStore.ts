@@ -16,6 +16,38 @@ export interface PersistentStore<T> {
   invalidate(): void;
 }
 
+// ── Writes that did not reach storage ─────────────────────────────────────────
+
+/** Keys whose latest write the browser refused (storage full, or blocked in private mode). */
+const unsaved = new Set<string>();
+const saveListeners = new Set<() => void>();
+
+function noteSave(key: string, saved: boolean): void {
+  if (saved === !unsaved.has(key)) return;
+  if (saved) unsaved.delete(key);
+  else unsaved.add(key);
+  saveListeners.forEach((listener) => listener());
+}
+
+function subscribeToSaves(listener: () => void): () => void {
+  saveListeners.add(listener);
+  return () => saveListeners.delete(listener);
+}
+
+/** Whether something the user did is, right now, only in memory and would be lost on closing. */
+export const saveFailed = (): boolean => unsaved.size > 0;
+
+export function useSaveFailed(): boolean {
+  return useSyncExternalStore(subscribeToSaves, saveFailed);
+}
+
+/** For tests: forget earlier failures, as on a fresh page load. */
+export function resetSaveFailures(): void {
+  for (const key of unsaved) noteSave(key, true);
+}
+
+// ── The store ─────────────────────────────────────────────────────────────────
+
 /**
  * `parse` gets whatever was stored (undefined if nothing, or if it was not valid JSON) and
  * must always return a usable value, so damaged storage can never break the app.
@@ -51,8 +83,10 @@ export function createPersistentStore<T>(
       cached = { value };
       try {
         localStorage.setItem(key, JSON.stringify(value));
+        noteSave(key, true);
       } catch {
-        // Storage full or blocked (private mode): the count still works until the tab closes.
+        // The count still works until the page closes; the app says so (StorageWarning).
+        noteSave(key, false);
       }
       notify();
     },

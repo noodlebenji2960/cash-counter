@@ -26,6 +26,17 @@ describe("translations", () => {
       for (const [key, text] of Object.entries(texts)) expect(text.trim(), key).not.toBe("");
     }
   });
+
+  it("has no text the app never shows", () => {
+    const sources = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../**/*.test.{ts,tsx}"], {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    });
+    const code = Object.values(sources).join("\n");
+    const unused = Object.keys(en).filter((key) => !code.includes(`"${key}"`));
+    expect(unused).toEqual([]);
+  });
 });
 
 describe("language choice", () => {

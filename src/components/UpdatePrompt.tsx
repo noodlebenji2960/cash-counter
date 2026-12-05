@@ -14,9 +14,15 @@ export function UpdatePrompt() {
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_url, registration) {
-      // An installed app can stay open for days: look for a new version every hour.
-      // Failing (no connection) is fine; the next hour tries again.
-      if (registration) setInterval(() => void registration.update().catch(() => {}), HOUR);
+      if (!registration) return;
+      // Failing (no connection) is fine; the next look tries again.
+      const look = () => void registration.update().catch(() => {});
+      // An installed app can stay open for days: look for a new version every hour, and
+      // whenever it comes back to the front, because phones stop timers in the background.
+      setInterval(look, HOUR);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") look();
+      });
     },
   });
 

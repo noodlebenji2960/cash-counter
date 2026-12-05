@@ -1,27 +1,27 @@
-import { EllipsisVertical, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDateTime } from "../domain/format";
 import type { ScreenType } from "../domain/types";
+import { useLocale } from "../i18n/useLocale";
 import {
   clearSafe,
   clearTill,
-  createDefaultInputs,
-  setFloatAmount,
-  setSafeInput,
+  setFloat,
   setSafeOthers,
-  setTillInput,
+  setSafeRow,
+  setTillRow,
   updateSettings,
 } from "../state/actions";
 import { useStore } from "../state/persistentStore";
 import { goBack, navigate } from "../state/route";
-import { cashupStore, configStore, settingsStore } from "../state/stores";
+import { DEFAULT_FLOAT, cashupStore, configStore, settingsStore } from "../state/stores";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { MoreIcon } from "./MoreIcon";
 import { OptionsDialog } from "./OptionsDialog";
 import { SafeCounter } from "./SafeCounter";
 import { ScreenHeader } from "./ScreenHeader";
 import { TillCounter } from "./TillCounter";
-import { useLocale } from "../i18n/useLocale";
 
 type Props = {
   screen: ScreenType;
@@ -38,17 +38,16 @@ export function DetailScreen({ screen, id }: Props) {
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
 
-  const till = screen === "tills" ? config.tills.find((item) => item.id === id) : undefined;
-  const safe = screen === "safe" ? config.safes.find((item) => item.id === id) : undefined;
-  const item = till ?? safe;
+  const isTill = screen === "tills";
+  const item = config[screen].find((candidate) => candidate.id === id);
 
   // A till or safe that no longer exists (removed, or an old link): back to the list.
   useEffect(() => {
-    if (!item) goBack({ screen, view: "list" });
+    if (!item) goBack({ view: "list", screen });
   }, [item, screen]);
   if (!item) return null;
 
-  const lastUpdated = (till ? cashup.tills[id] : cashup.safes[id])?.lastUpdated;
+  const lastUpdated = (isTill ? cashup.tills[id] : cashup.safes[id])?.lastUpdated;
 
   return (
     <>
@@ -59,7 +58,7 @@ export function DetailScreen({ screen, id }: Props) {
             ? t("updated", { date: formatDateTime(lastUpdated, locale) })
             : t("notUpdated")
         }
-        onBack={() => goBack({ screen, view: "list" })}
+        onBack={() => goBack({ view: "list", screen })}
       >
         <button
           type="button"
@@ -75,39 +74,36 @@ export function DetailScreen({ screen, id }: Props) {
           aria-label={t("moreOptions")}
           onClick={() => setOptionsOpen(true)}
         >
-          <EllipsisVertical aria-hidden="true" />
+          <MoreIcon />
         </button>
       </ScreenHeader>
 
-      {till && (
+      {isTill ? (
         <TillCounter
-          inputs={cashup.tills[id]?.inputs ?? createDefaultInputs()}
-          floatAmount={cashup.floatAmounts[id] ?? till.defaultFloat}
+          rows={cashup.tills[id]?.rows ?? {}}
+          float={cashup.floats[id] ?? DEFAULT_FLOAT}
           showWeight={settings.showWeight}
           autoScroll={settings.autoScroll}
-          onInputChange={(denomValue, value) => setTillInput(id, denomValue, value)}
-          onFloatChange={(amount) => setFloatAmount(id, amount)}
+          onRowChange={(key, row) => setTillRow(id, key, row)}
+          onFloatChange={(cents) => setFloat(id, cents)}
         />
-      )}
-
-      {safe && (
+      ) : (
         <SafeCounter
-          inputs={cashup.safes[id]?.inputs ?? {}}
+          rows={cashup.safes[id]?.rows ?? {}}
           others={cashup.safes[id]?.others ?? []}
-          onInputChange={(denomValue, value) => setSafeInput(id, denomValue, value)}
+          onRowChange={(key, row) => setSafeRow(id, key, row)}
           onOthersChange={(others) => setSafeOthers(id, others)}
-          onClearRequest={() => setConfirmingClear(true)}
         />
       )}
 
       <ConfirmDialog
         open={confirmingClear}
-        title={till ? t("clearAll") : t("confirmClearAll")}
-        message={till ? t("clearAllConfirmation") : t("confirmClearAllMessage")}
-        confirmLabel={till ? t("yes") : t("clearAll")}
+        title={t("clearAll")}
+        message={t("clearAllMessage", { name: item.name })}
+        confirmLabel={t("clearAll")}
         onCancel={() => setConfirmingClear(false)}
         onConfirm={() => {
-          if (till) clearTill(id);
+          if (isTill) clearTill(id);
           else clearSafe(id);
           setConfirmingClear(false);
         }}
@@ -115,13 +111,13 @@ export function DetailScreen({ screen, id }: Props) {
 
       <OptionsDialog
         open={optionsOpen}
-        showTillOptions={till !== undefined}
+        showTillOptions={isTill}
         settings={settings}
         onChange={updateSettings}
         onClose={() => setOptionsOpen(false)}
         onViewHistory={() => {
           setOptionsOpen(false);
-          navigate({ screen, view: "history", id });
+          navigate({ view: "history", series: screen });
         }}
       />
     </>

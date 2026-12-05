@@ -1,19 +1,21 @@
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { computeTotalCash, quantitiesFromInputs } from "../domain/calculations";
+import { splitFloat } from "../domain/breakdown";
 import { denominations } from "../domain/currency";
 import { formatDateTime, formatMoney } from "../domain/format";
-import { computeSafeTotals } from "../domain/safe";
-import type { CashupStates, Config, ScreenType } from "../domain/types";
+import { safeTotals } from "../domain/safe";
+import { piecesTotal, tillPieces } from "../domain/till";
+import type { Cashup, Config, ScreenType } from "../domain/types";
+import { useLocale } from "../i18n/useLocale";
+import { DEFAULT_FLOAT } from "../state/stores";
 import { Amount } from "./Amount";
 import "./ItemList.css";
 import { Link } from "./Link";
-import { useLocale } from "../i18n/useLocale";
 
 type Props = {
   screen: ScreenType;
   config: Config;
-  cashup: CashupStates;
+  cashup: Cashup;
 };
 
 /** The tills, or the safes, each with what was last counted in it. */
@@ -24,18 +26,25 @@ export function ItemList({ screen, config, cashup }: Props) {
   const items =
     screen === "tills"
       ? config.tills.map((till) => {
-          const entry = cashup.tills[till.id];
-          const total = computeTotalCash(
-            quantitiesFromInputs(entry?.inputs, denominations),
-            denominations,
-          );
-          const float = cashup.floatAmounts[till.id] ?? till.defaultFloat;
-          return { ...till, total, float, lastUpdated: entry?.lastUpdated };
+          const count = cashup.tills[till.id];
+          const pieces = tillPieces(count?.rows, denominations);
+          const float = cashup.floats[till.id] ?? DEFAULT_FLOAT;
+          return {
+            ...till,
+            total: piecesTotal(pieces, denominations),
+            // The same split the till's own screen shows, so the two can never disagree.
+            till: { float, toBank: splitFloat(pieces, denominations, float).bankTotal },
+            lastUpdated: count?.lastUpdated,
+          };
         })
       : config.safes.map((safe) => {
-          const entry = cashup.safes[safe.id];
-          const total = computeSafeTotals(entry?.inputs, entry?.others, denominations).grandTotal;
-          return { ...safe, total, float: undefined, lastUpdated: entry?.lastUpdated };
+          const count = cashup.safes[safe.id];
+          return {
+            ...safe,
+            total: safeTotals(count?.rows, count?.others, denominations).grandTotal,
+            till: undefined,
+            lastUpdated: count?.lastUpdated,
+          };
         });
 
   return (
@@ -46,14 +55,13 @@ export function ItemList({ screen, config, cashup }: Props) {
           <Link className="tile pressable" to={{ screen, view: "detail", id: item.id }}>
             <Amount className="tile__total" value={item.total} />
             <span className="tile__name">{item.name}</span>
-            {item.float !== undefined && (
+            {item.till && (
               <>
                 <span className="tile__line num">
-                  {t("float")}: {formatMoney(item.float, locale)}
+                  {t("float")}: {formatMoney(item.till.float, locale)}
                 </span>
                 <span className="tile__line num">
-                  {/* A till holding less than its float has nothing to bank, not a debt. */}
-                  {t("toBank")}: {formatMoney(Math.max(0, item.total - item.float), locale)}
+                  {t("toBank")}: {formatMoney(item.till.toBank, locale)}
                 </span>
               </>
             )}

@@ -3,27 +3,30 @@
  * whatever it is given, so a damaged or outdated entry falls back to something usable.
  */
 
-import i18n from "../i18n";
+import { EMPTY_HISTORY, type History, type SafesPoint, type TillsPoint } from "../domain/history";
+import { MAX_QTY, type Cents } from "../domain/money";
+import type { OtherItem, SafeRows } from "../domain/safe";
+import type { TillRows } from "../domain/till";
 import type {
-  CashupStates,
+  Cashup,
   Config,
-  HistoryEntry,
-  OtherEntry,
-  Safe,
-  SafeEntry,
-  SafeInputs,
+  Item,
+  SafeCount,
   Settings,
   ThemePreference,
-  Till,
-  TillEntry,
-  TillInputs,
+  TillCount,
 } from "../domain/types";
+import i18n from "../i18n";
+import { migrateStorage } from "./migrate";
 import { createPersistentStore } from "./persistentStore";
+import { storageKey } from "./storageKeys";
 
-/** Pages sites of one account share an origin, so the keys carry the app's name. */
-export const STORAGE_PREFIX = "cash-counter:";
-
-export const DEFAULT_FLOAT = 100;
+/** The float of a till until the user sets another: 100.00. */
+export const DEFAULT_FLOAT: Cents = 100_00;
+/** A float above this is a typing accident. */
+export const MAX_FLOAT: Cents = 99_999_00;
+/** No single line in a safe is worth more than this. */
+const MAX_CENTS: Cents = 999_999_999_99;
 const THEMES: ThemePreference[] = ["system", "light", "dark"];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -36,6 +39,15 @@ const text = (value: unknown, fallback = ""): string =>
 
 const finite = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
+
+/** A whole number from 0 to `max`; anything else is 0. */
+const whole = (value: unknown, max: number): number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0
+    ? Math.min(Math.floor(value), max)
+    : 0;
+
+const timestamp = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) ? value : undefined;
 
 function mapRecord<T>(value: unknown, parse: (entry: unknown) => T | undefined): Record<string, T> {
   const result: Record<string, T> = {};
@@ -55,25 +67,12 @@ function mapRecord<T>(value: unknown, parse: (entry: unknown) => T | undefined):
  */
 export function defaultConfig(): Config {
   return {
-    tills: [1, 2, 3].map((n) => ({
-      id: `till-${n}`,
-      name: i18n.t("tillName", { n }),
-      defaultFloat: DEFAULT_FLOAT,
-    })),
+    tills: [1, 2, 3].map((n) => ({ id: `till-${n}`, name: i18n.t("tillName", { n }) })),
     safes: [{ id: "safe-1", name: i18n.t("defaultSafeName") }],
   };
 }
 
-function parseTill(raw: unknown): Till | undefined {
-  if (!isRecord(raw) || typeof raw.id !== "string" || raw.id === "") return undefined;
-  return {
-    id: raw.id,
-    name: text(raw.name),
-    defaultFloat: Math.max(0, finite(raw.defaultFloat, DEFAULT_FLOAT)),
-  };
-}
-
-function parseSafe(raw: unknown): Safe | undefined {
+function parseItem(raw: unknown): Item | undefined {
   if (!isRecord(raw) || typeof raw.id !== "string" || raw.id === "") return undefined;
   return { id: raw.id, name: text(raw.name) };
 }
@@ -82,8 +81,8 @@ export function parseConfig(raw: unknown): Config {
   if (!isRecord(raw) || !Array.isArray(raw.tills) || !Array.isArray(raw.safes)) {
     return defaultConfig();
   }
-  const tills = raw.tills.map(parseTill).filter((till) => till !== undefined);
-  const safes = raw.safes.map(parseSafe).filter((safe) => safe !== undefined);
+  const tills = raw.tills.map(parseItem).filter((till) => till !== undefined);
+  const safes = raw.safes.map(parseItem).filter((safe) => safe !== undefined);
   // The app always keeps at least one of each.
   const fallback = defaultConfig();
   return {
@@ -94,69 +93,93 @@ export function parseConfig(raw: unknown): Config {
 
 // ── Cashup: what has been counted ─────────────────────────────────────────────
 
-function parseTillInputs(raw: unknown): TillInputs {
-  return mapRecord(raw, (entry) => {
-    if (!isRecord(entry)) return undefined;
+function parseTillRows(raw: unknown): TillRows {
+  return mapRecord(raw, (row) => {
+    if (!isRecord(row)) return undefined;
     return {
-      qty: text(entry.qty, "0"),
-      total: text(entry.total, "0"),
-      ...(entry.weight !== undefined ? { weight: text(entry.weight) } : {}),
+      qty: whole(row.qty, MAX_QTY),
+      ...(typeof row.typedTotal === "string" ? { typedTotal: row.typedTotal } : {}),
+      ...(typeof row.typedWeight === "string" ? { typedWeight: row.typedWeight } : {}),
     };
   });
 }
 
-function parseSafeInputs(raw: unknown): SafeInputs {
-  return mapRecord(raw, (entry) => {
-    if (!isRecord(entry)) return undefined;
-    return { rolls: text(entry.rolls), loose: text(entry.loose) };
+function parseSafeRows(raw: unknown): SafeRows {
+  return mapRecord(raw, (row) => {
+    if (!isRecord(row)) return undefined;
+    return { rolls: whole(row.rolls, MAX_QTY), loose: whole(row.loose, MAX_QTY) };
   });
 }
 
-function parseOthers(raw: unknown): OtherEntry[] {
+function parseOthers(raw: unknown): OtherItem[] {
   if (!Array.isArray(raw)) return [];
-  return raw.flatMap((entry, index) =>
-    isRecord(entry)
-      ? [{ id: text(entry.id, `other-${index}`), name: text(entry.name), value: text(entry.value) }]
+  return raw.flatMap((item, index) =>
+    isRecord(item)
+      ? [
+          {
+            id: text(item.id, `other-${index}`),
+            name: text(item.name),
+            cents: whole(item.cents, MAX_CENTS),
+          },
+        ]
       : [],
   );
 }
 
-function parseTillEntry(raw: unknown): TillEntry | undefined {
+function parseTillCount(raw: unknown): TillCount | undefined {
   if (!isRecord(raw)) return undefined;
-  return { inputs: parseTillInputs(raw.inputs), lastUpdated: finite(raw.lastUpdated, 0) };
+  return { rows: parseTillRows(raw.rows), lastUpdated: finite(raw.lastUpdated, 0) };
 }
 
-function parseSafeEntry(raw: unknown): SafeEntry | undefined {
+function parseSafeCount(raw: unknown): SafeCount | undefined {
   if (!isRecord(raw)) return undefined;
   return {
-    inputs: parseSafeInputs(raw.inputs),
+    rows: parseSafeRows(raw.rows),
     others: parseOthers(raw.others),
     lastUpdated: finite(raw.lastUpdated, 0),
   };
 }
 
-export function parseCashup(raw: unknown): CashupStates {
+export function parseCashup(raw: unknown): Cashup {
   const source = isRecord(raw) ? raw : {};
   return {
-    tills: mapRecord(source.tills, parseTillEntry),
-    safes: mapRecord(source.safes, parseSafeEntry),
-    floatAmounts: mapRecord(source.floatAmounts, (amount) =>
-      typeof amount === "number" && Number.isFinite(amount) && amount >= 0 ? amount : undefined,
+    tills: mapRecord(source.tills, parseTillCount),
+    safes: mapRecord(source.safes, parseSafeCount),
+    floats: mapRecord(source.floats, (cents) =>
+      typeof cents === "number" && Number.isFinite(cents) && cents >= 0
+        ? Math.min(Math.round(cents), MAX_FLOAT)
+        : undefined,
     ),
   };
 }
 
 // ── History and settings ──────────────────────────────────────────────────────
 
-export function parseHistory(raw: unknown): HistoryEntry[] {
+function parsePoints<T extends { timestamp: number }>(
+  raw: unknown,
+  parse: (point: Record<string, unknown>, at: number) => T,
+): T[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .flatMap((entry) =>
-      isRecord(entry) && typeof entry.timestamp === "number" && Number.isFinite(entry.timestamp)
-        ? [{ timestamp: entry.timestamp, cashupStates: parseCashup(entry.cashupStates) }]
-        : [],
-    )
+    .flatMap((point) => {
+      const at = isRecord(point) ? timestamp(point.timestamp) : undefined;
+      return isRecord(point) && at !== undefined ? [parse(point, at)] : [];
+    })
     .sort((a, b) => a.timestamp - b.timestamp);
+}
+
+export function parseHistory(raw: unknown): History {
+  if (!isRecord(raw)) return EMPTY_HISTORY;
+  return {
+    tills: parsePoints<TillsPoint>(raw.tills, (point, at) => ({
+      timestamp: at,
+      pieces: mapRecord(point.pieces, (qty) => whole(qty, Number.MAX_SAFE_INTEGER)),
+    })),
+    safes: parsePoints<SafesPoint>(raw.safes, (point, at) => ({
+      timestamp: at,
+      cents: whole(point.cents, Number.MAX_SAFE_INTEGER),
+    })),
+  };
 }
 
 export function parseSettings(raw: unknown): Settings {
@@ -172,10 +195,17 @@ export function parseSettings(raw: unknown): Settings {
 
 // ── The stores ────────────────────────────────────────────────────────────────
 
-export const configStore = createPersistentStore(`${STORAGE_PREFIX}config`, parseConfig);
-export const cashupStore = createPersistentStore(`${STORAGE_PREFIX}cashup`, parseCashup);
-export const historyStore = createPersistentStore(`${STORAGE_PREFIX}history`, parseHistory);
-export const settingsStore = createPersistentStore(`${STORAGE_PREFIX}settings`, parseSettings);
+// Before anything is read: bring over what an earlier version of the app stored.
+if (typeof localStorage !== "undefined") migrateStorage(localStorage);
+
+export const configStore = createPersistentStore(storageKey("config"), parseConfig);
+export const cashupStore = createPersistentStore(storageKey("cashup"), parseCashup);
+export const historyStore = createPersistentStore(storageKey("history"), parseHistory);
+export const settingsStore = createPersistentStore(storageKey("settings"), parseSettings);
+
+// Until the user changes the tills or safes, their names are the app's own and follow its
+// language: read them again when it changes.
+i18n.on("languageChanged", () => configStore.invalidate());
 
 /** Re-read everything from storage (after a test or another tab changed it). */
 export function reloadStores(): void {

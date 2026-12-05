@@ -12,6 +12,7 @@
  */
 
 import type { Settings, ThemePreference } from "../domain/types";
+import type { Language } from "../i18n";
 import type { Route } from "../state/route";
 import { settingsStore } from "../state/stores";
 
@@ -26,21 +27,38 @@ declare global {
   }
 }
 
-/** Everything the app may report besides screen views. Add new events here, never free text. */
+/** The kinds of error the browser itself names. Anything else is reported as "Other". */
+const ERROR_NAMES = [
+  "Error",
+  "TypeError",
+  "RangeError",
+  "ReferenceError",
+  "SyntaxError",
+  "URIError",
+  "DOMException",
+] as const;
+export type ErrorName = (typeof ERROR_NAMES)[number] | "Other";
+
+/** Only the kind of error: its message could quote something the user typed. */
+export const errorName = (error: Error): ErrorName =>
+  ERROR_NAMES.find((name) => name === error.name) ?? "Other";
+
+/**
+ * Everything the app may report besides screen views. Every value is one of a fixed list:
+ * add new events here, never free text.
+ */
 export type AnalyticsEvent =
   | { name: "count_cleared"; params: { kind: "till" | "safe" } }
   | { name: "item_added"; params: { kind: "till" | "safe" } }
   | { name: "item_removed"; params: { kind: "till" | "safe" } }
-  // value: a language code from the app's own list, or "auto"
-  | { name: "setting_changed"; params: { setting: "language"; value: string } }
+  | { name: "setting_changed"; params: { setting: "language"; value: Language | "auto" } }
   | { name: "setting_changed"; params: { setting: "theme"; value: ThemePreference } }
   | {
       name: "setting_changed";
       params: { setting: "show_weight" | "auto_scroll"; value: "on" | "off" };
     }
   | { name: "pwa_installed"; params?: undefined }
-  // description: the error's type name ("TypeError"), never its message
-  | { name: "exception"; params: { description: string; fatal: boolean } };
+  | { name: "exception"; params: { description: ErrorName; fatal: boolean } };
 
 export type ConsentStatus = "unavailable" | "undecided" | "granted" | "denied";
 
@@ -68,35 +86,37 @@ export function consentStatus(choice: Settings["analytics"]): ConsentStatus {
 
 // ── Screens ───────────────────────────────────────────────────────────────────
 
-const SCREEN_TITLES = {
-  "tills/list": "Tills",
-  "tills/detail": "Till",
-  "tills/history": "History",
-  "safe/list": "Safes",
-  "safe/detail": "Safe",
-  "safe/history": "History",
-} as const;
+/** The kind of screen: a list, a count or the history, never which till or safe it is. */
+export type ScreenKind = "tills" | "till" | "safes" | "safe" | "history";
 
-/** The kind of screen: which list or count it is, without the id of the till or safe. */
-export type ScreenKind = Pick<Route, "screen" | "view">;
+const SCREENS: Record<ScreenKind, { path: string; title: string }> = {
+  tills: { path: "tills", title: "Tills" },
+  till: { path: "tills/detail", title: "Till" },
+  safes: { path: "safes", title: "Safes" },
+  safe: { path: "safes/detail", title: "Safe" },
+  history: { path: "history", title: "History" },
+};
+
+export function screenKind(route: Route): ScreenKind {
+  if (route.view === "history") return "history";
+  if (route.view === "list") return route.screen;
+  return route.screen === "tills" ? "till" : "safe";
+}
 
 /**
- * How a screen is reported: by its kind, never by which till it is. The real address
- * (#/tills/<id>) and the till's name stay out of it.
+ * How a screen is reported: by its kind. The real address (#/tills/<id>) and the till's
+ * name stay out of it.
  */
-export function pageOf(route: ScreenKind): { path: string; title: string } {
-  const view = route.view === "list" ? "" : `/${route.view}`;
-  return {
-    path: `${import.meta.env.BASE_URL}${route.screen}${view}`,
-    title: SCREEN_TITLES[`${route.screen}/${route.view}`],
-  };
+export function pageOf(kind: ScreenKind): { path: string; title: string } {
+  const { path, title } = SCREENS[kind];
+  return { path: `${import.meta.env.BASE_URL}${path}`, title };
 }
 
 // ── Talking to Google's tag ───────────────────────────────────────────────────
 
 let scriptLoaded = false;
 let active = false;
-let currentRoute: ScreenKind | undefined;
+let currentScreen: ScreenKind | undefined;
 
 // Google's tag reads the queue as a list of `arguments` objects; an array would be ignored.
 function gtag(..._args: unknown[]): void {
@@ -119,7 +139,7 @@ function loadTag(id: string): void {
   });
   gtag("js", new Date());
   gtag("config", id, {
-    // Screens are reported by sendPageView(), with the till left out.
+    // Screens are reported by sendPageView(), by their kind.
     send_page_view: false,
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
@@ -155,8 +175,8 @@ function deleteCookies(): void {
   }
 }
 
-function sendPageView(route: ScreenKind): void {
-  const { path, title } = pageOf(route);
+function sendPageView(screen: ScreenKind): void {
+  const { path, title } = pageOf(screen);
   const page = { page_title: title, page_location: `${window.location.origin}${path}` };
   // "set" makes every later event (Google's automatic ones too) carry this screen, not the
   // browser's real address and title.
@@ -177,7 +197,7 @@ function applyConsent(): void {
   if (granted) {
     if (scriptLoaded) gtag("consent", "update", { analytics_storage: "granted" });
     else loadTag(id);
-    if (currentRoute) sendPageView(currentRoute);
+    if (currentScreen) sendPageView(currentScreen);
   } else {
     if (scriptLoaded) gtag("consent", "update", { analytics_storage: "denied" });
     deleteCookies();
@@ -195,9 +215,9 @@ export function initAnalytics(): void {
 }
 
 /** Report that a screen is showing. Remembered, so allowing statistics later reports it too. */
-export function trackPageView(route: ScreenKind): void {
-  currentRoute = route;
-  if (active) sendPageView(route);
+export function trackPageView(screen: ScreenKind): void {
+  currentScreen = screen;
+  if (active) sendPageView(screen);
 }
 
 export function track(event: AnalyticsEvent): void {
@@ -208,7 +228,7 @@ export function track(event: AnalyticsEvent): void {
 export function resetAnalytics(): void {
   scriptLoaded = false;
   active = false;
-  currentRoute = undefined;
+  currentScreen = undefined;
   delete window.dataLayer;
   document.head.querySelectorAll(`script[src^="${SCRIPT_URL}"]`).forEach((s) => s.remove());
 }

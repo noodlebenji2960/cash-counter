@@ -1,23 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 import { SESSION_GAP } from "../domain/history";
+import i18n from "../i18n";
 import {
   addSafe,
   addTill,
   clearSafe,
   clearTill,
-  createDefaultInputs,
   removeSafe,
   removeTill,
+  renameSafe,
   renameTill,
-  setFloatAmount,
-  setSafeInput,
+  setFloat,
   setSafeOthers,
-  setTillInput,
+  setSafeRow,
+  setTillRow,
   updateSettings,
 } from "./actions";
-import { createPersistentStore } from "./persistentStore";
+import { createPersistentStore, saveFailed } from "./persistentStore";
 import {
-  STORAGE_PREFIX,
+  MAX_FLOAT,
   cashupStore,
   configStore,
   defaultConfig,
@@ -29,9 +30,13 @@ import {
   reloadStores,
   settingsStore,
 } from "./stores";
+import { storageKey } from "./storageKeys";
 
-const stored = (name: string): unknown =>
-  JSON.parse(localStorage.getItem(STORAGE_PREFIX + name) ?? "null");
+const stored = (name: "config" | "cashup" | "history" | "settings"): unknown =>
+  JSON.parse(localStorage.getItem(storageKey(name)) ?? "null");
+
+/** What the history says all the tills held at each count, in cents of 50-euro notes only. */
+const tillPoints = () => historyStore.get().tills.map((point) => point.pieces["5000"]);
 
 describe("createPersistentStore", () => {
   const counter = () =>
@@ -75,14 +80,20 @@ describe("createPersistentStore", () => {
     expect(store.get()).toBe(7);
   });
 
-  it("keeps working when storage refuses to save", () => {
+  it("keeps working when storage refuses to save, and says so until a save gets through", () => {
     const store = counter();
     const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("full", "QuotaExceededError");
     });
+    expect(saveFailed()).toBe(false);
     store.set(3);
-    setItem.mockRestore();
     expect(store.get()).toBe(3);
+    expect(saveFailed()).toBe(true);
+
+    setItem.mockRestore();
+    store.set(4);
+    expect(saveFailed()).toBe(false);
+    expect(localStorage.getItem("test:n")).toBe("4");
   });
 });
 
@@ -91,7 +102,6 @@ describe("parsers", () => {
     const config = parseConfig(undefined);
     expect(config.tills.map((till) => till.name)).toEqual(["Till 1", "Till 2", "Till 3"]);
     expect(config.safes.map((safe) => safe.name)).toEqual(["Office"]);
-    expect(config.tills[0]?.defaultFloat).toBe(100);
   });
 
   it("keeps the default ids fixed, so first counts survive a reload", () => {
@@ -112,29 +122,55 @@ describe("parsers", () => {
   it("repairs a damaged count instead of throwing", () => {
     const cashup = parseCashup({
       tills: {
-        a: { inputs: { "50": { qty: 2, total: "100.00" }, "20": "oops" }, lastUpdated: "x" },
+        a: {
+          rows: {
+            "5000": { qty: 2, typedWeight: 7 },
+            "2000": "oops",
+            "200": { qty: -3, typedTotal: "5" },
+            "100": { qty: 2.9 },
+          },
+          lastUpdated: "x",
+        },
       },
-      safes: { s: { inputs: { "2": { rolls: "1" } } }, broken: null },
-      floatAmounts: { a: 150, b: "lots", c: -1 },
+      safes: {
+        s: { rows: { "200": { rolls: 1 } }, others: [{ name: "Vouchers", cents: 3550 }, 9] },
+        broken: null,
+      },
+      floats: { a: 15000, b: "lots", c: -1, d: MAX_FLOAT * 2 },
     });
     expect(cashup.tills.a).toEqual({
-      inputs: { "50": { qty: "2", total: "100.00" } },
+      rows: { "5000": { qty: 2 }, "200": { qty: 0, typedTotal: "5" }, "100": { qty: 2 } },
       lastUpdated: 0,
     });
     expect(cashup.safes).toEqual({
-      s: { inputs: { "2": { rolls: "1", loose: "" } }, others: [], lastUpdated: 0 },
+      s: {
+        rows: { "200": { rolls: 1, loose: 0 } },
+        others: [{ id: "other-0", name: "Vouchers", cents: 3550 }],
+        lastUpdated: 0,
+      },
     });
-    expect(cashup.floatAmounts).toEqual({ a: 150 });
+    expect(cashup.floats).toEqual({ a: 15000, d: MAX_FLOAT });
   });
 
   it("returns an empty count for anything that is not one", () => {
-    expect(parseCashup("nonsense")).toEqual({ tills: {}, safes: {}, floatAmounts: {} });
+    expect(parseCashup("nonsense")).toEqual({ tills: {}, safes: {}, floats: {} });
   });
 
-  it("sorts history by time and drops entries without one", () => {
-    const history = parseHistory([{ timestamp: 20 }, { nope: true }, { timestamp: 10 }, "x"]);
-    expect(history.map((entry) => entry.timestamp)).toEqual([10, 20]);
-    expect(parseHistory({})).toEqual([]);
+  it("sorts each line of the history by time and drops points without one", () => {
+    const history = parseHistory({
+      tills: [{ timestamp: 20, pieces: { "5000": 1, "100": "x" } }, { nope: true }, "x"],
+      safes: [
+        { timestamp: 30, cents: 500 },
+        { timestamp: 10, cents: 100 },
+      ],
+    });
+    expect(history.tills).toEqual([{ timestamp: 20, pieces: { "5000": 1, "100": 0 } }]);
+    expect(history.safes.map((point) => point.timestamp)).toEqual([10, 30]);
+  });
+
+  it("has no history for anything that is not one", () => {
+    expect(parseHistory([])).toEqual({ tills: [], safes: [] });
+    expect(parseHistory({ tills: "x" })).toEqual({ tills: [], safes: [] });
   });
 
   it("falls back to default settings one by one", () => {
@@ -149,85 +185,146 @@ describe("parsers", () => {
 });
 
 describe("counting actions", () => {
-  it("saves what is typed into a till, with the time", () => {
-    setTillInput("till-1", 50, { qty: "2", total: "100.00" });
-    setTillInput("till-1", 0.5, { qty: "4", total: "2.00", weight: "31.2" });
+  it("saves what is counted in a till, with the time", () => {
+    setTillRow("till-1", "5000", { qty: 2 });
+    setTillRow("till-1", "50", { qty: 4, typedWeight: "31.2" });
 
     const till = cashupStore.get().tills["till-1"];
-    expect(till?.inputs).toEqual({
-      "50": { qty: "2", total: "100.00" },
-      "0.5": { qty: "4", total: "2.00", weight: "31.2" },
-    });
+    expect(till?.rows).toEqual({ "5000": { qty: 2 }, "50": { qty: 4, typedWeight: "31.2" } });
     expect(till?.lastUpdated).toBeGreaterThan(0);
     expect(stored("cashup")).toEqual(cashupStore.get());
   });
 
   it("keeps a safe's other items when its coins change, and the other way round", () => {
-    setSafeOthers("safe-1", [{ id: "o1", name: "Vouchers", value: "35.5" }]);
-    setSafeInput("safe-1", 2, { rolls: "4", loose: "" });
-    setSafeOthers("safe-1", [{ id: "o1", name: "Vouchers", value: "40" }]);
+    setSafeOthers("safe-1", [{ id: "o1", name: "Vouchers", cents: 3550 }]);
+    setSafeRow("safe-1", "200", { rolls: 4, loose: 0 });
+    setSafeOthers("safe-1", [{ id: "o1", name: "Vouchers", cents: 4000 }]);
 
     expect(cashupStore.get().safes["safe-1"]).toMatchObject({
-      inputs: { "2": { rolls: "4", loose: "" } },
-      others: [{ id: "o1", name: "Vouchers", value: "40" }],
+      rows: { "200": { rolls: 4, loose: 0 } },
+      others: [{ id: "o1", name: "Vouchers", cents: 4000 }],
     });
   });
 
-  it("clears a till back to every denomination at zero", () => {
-    setTillInput("till-1", 50, { qty: "2", total: "100.00" });
+  it("clears a till back to nothing counted", () => {
+    setTillRow("till-1", "5000", { qty: 2 });
     clearTill("till-1");
-    expect(cashupStore.get().tills["till-1"]?.inputs).toEqual(createDefaultInputs());
+    expect(cashupStore.get().tills["till-1"]?.rows).toEqual({});
   });
 
   it("clears a safe's coins and its other items", () => {
-    setSafeInput("safe-1", 2, { rolls: "4", loose: "" });
-    setSafeOthers("safe-1", [{ id: "o1", name: "Vouchers", value: "40" }]);
+    setSafeRow("safe-1", "200", { rolls: 4, loose: 0 });
+    setSafeOthers("safe-1", [{ id: "o1", name: "Vouchers", cents: 4000 }]);
     clearSafe("safe-1");
-    expect(cashupStore.get().safes["safe-1"]).toMatchObject({ inputs: {}, others: [] });
+    expect(cashupStore.get().safes["safe-1"]).toMatchObject({ rows: {}, others: [] });
   });
 
-  it("remembers a float per till", () => {
-    setFloatAmount("till-2", 150);
-    expect(cashupStore.get().floatAmounts).toEqual({ "till-2": 150 });
+  it("remembers a float per till, and ignores one that cannot be meant", () => {
+    setFloat("till-2", 15000);
+    setFloat("till-2", MAX_FLOAT + 1);
+    setFloat("till-2", -1);
+    setFloat("till-2", Number.NaN);
+    expect(cashupStore.get().floats).toEqual({ "till-2": 15000 });
   });
 
   it("survives a reload", () => {
-    setTillInput("till-1", 50, { qty: "2", total: "100.00" });
+    setTillRow("till-1", "5000", { qty: 2 });
     updateSettings({ showWeight: true, theme: "dark" });
     reloadStores();
-    expect(cashupStore.get().tills["till-1"]?.inputs["50"]?.qty).toBe("2");
+    expect(cashupStore.get().tills["till-1"]?.rows["5000"]?.qty).toBe(2);
     expect(settingsStore.get()).toMatchObject({ showWeight: true, theme: "dark" });
   });
 });
 
-describe("history recording", () => {
+describe("the history of counts", () => {
   it("keeps one point for a count, however many keys were pressed", () => {
-    setTillInput("till-1", 50, { qty: "1", total: "50.00" });
-    setTillInput("till-1", 50, { qty: "12", total: "600.00" });
-    setTillInput("till-1", 20, { qty: "3", total: "60.00" });
+    setTillRow("till-1", "5000", { qty: 1 });
+    setTillRow("till-1", "5000", { qty: 12 });
+    setTillRow("till-2", "5000", { qty: 3 });
 
-    const history = historyStore.get();
-    expect(history).toHaveLength(1);
-    expect(history[0]?.cashupStates).toEqual(cashupStore.get());
+    expect(tillPoints()).toEqual([15]);
+    expect(stored("history")).toEqual(historyStore.get());
   });
 
   it("starts a new point for the next count", () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 5, 23, 0) });
-    setTillInput("till-1", 50, { qty: "1", total: "50.00" });
+    setTillRow("till-1", "5000", { qty: 1 });
     vi.advanceTimersByTime(SESSION_GAP + 1000);
-    setTillInput("till-1", 50, { qty: "2", total: "100.00" });
+    setTillRow("till-1", "5000", { qty: 2 });
     vi.useRealTimers();
 
-    expect(historyStore.get()).toHaveLength(2);
+    expect(tillPoints()).toEqual([1, 2]);
+  });
+
+  it("keeps a count that is cleared straight afterwards", () => {
+    setTillRow("till-1", "5000", { qty: 3 });
+    clearTill("till-1");
+    expect(tillPoints()).toEqual([3]);
+  });
+
+  it("adds no empty count when a till is cleared the next day", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 5, 23, 0) });
+    setTillRow("till-1", "5000", { qty: 3 });
+    vi.advanceTimersByTime(20 * 60 * 60 * 1000);
+    clearTill("till-1");
+    expect(tillPoints()).toEqual([3]);
+
+    // The first figure typed after that starts the new day's count.
+    setTillRow("till-1", "5000", { qty: 4 });
+    vi.useRealTimers();
+    expect(tillPoints()).toEqual([3, 4]);
+  });
+
+  it("is left alone by a float, a rename, or a till being removed", () => {
+    setTillRow("till-2", "5000", { qty: 3 });
+    const before = historyStore.get();
+    setFloat("till-2", 15000);
+    renameTill("till-2", "Bar");
+    removeTill("till-2");
+    expect(historyStore.get()).toBe(before);
+  });
+
+  it("does not count a zero typed into tills that were never counted", () => {
+    setTillRow("till-1", "5000", { qty: 0 });
+    expect(historyStore.get().tills).toEqual([]);
+  });
+
+  it("only counts tills that still exist", () => {
+    setTillRow("till-1", "5000", { qty: 1 });
+    setTillRow("till-2", "5000", { qty: 5 });
+    removeTill("till-2");
+    setTillRow("till-1", "5000", { qty: 2 });
+    expect(tillPoints()).toEqual([2]);
+  });
+
+  it("keeps a line for the safes, apart from the tills", () => {
+    setSafeRow("safe-1", "200", { rolls: 4, loose: 0 }); // 4 × 25 × 2.00
+    setSafeOthers("safe-1", [{ id: "o1", name: "Vouchers", cents: 3550 }]);
+    setTillRow("till-1", "5000", { qty: 1 });
+
+    expect(historyStore.get().safes.map((point) => point.cents)).toEqual([23550]);
+    expect(tillPoints()).toEqual([1]);
+  });
+
+  it("keeps a safe's count when the safe is cleared", () => {
+    setSafeRow("safe-1", "200", { rolls: 4, loose: 0 });
+    const before = historyStore.get();
+    clearSafe("safe-1");
+    expect(historyStore.get()).toBe(before);
+  });
+
+  it("does not count a safe nothing was put in", () => {
+    setSafeOthers("safe-1", [{ id: "o1", name: "A note to self", cents: 0 }]);
+    expect(historyStore.get().safes).toEqual([]);
   });
 });
 
 describe("setting up tills and safes", () => {
-  it("adds a till with the next free name and the default float", () => {
+  it("adds a till with the next free name", () => {
     addTill();
     const tills = configStore.get().tills;
     expect(tills).toHaveLength(4);
-    expect(tills[3]).toMatchObject({ name: "Till 4", defaultFloat: 100 });
+    expect(tills[3]?.name).toBe("Till 4");
     expect(new Set(tills.map((till) => till.id)).size).toBe(4);
   });
 
@@ -244,18 +341,19 @@ describe("setting up tills and safes", () => {
   it("adds and renames", () => {
     addSafe();
     renameTill("till-1", "Front");
-    expect(configStore.get().safes.map((safe) => safe.name)).toEqual(["Office", "Safe 2"]);
+    renameSafe("safe-1", "Back office");
+    expect(configStore.get().safes.map((safe) => safe.name)).toEqual(["Back office", "Safe 2"]);
     expect(configStore.get().tills[0]?.name).toBe("Front");
   });
 
   it("removes a till together with its count and float", () => {
-    setTillInput("till-2", 50, { qty: "2", total: "100.00" });
-    setFloatAmount("till-2", 150);
+    setTillRow("till-2", "5000", { qty: 2 });
+    setFloat("till-2", 15000);
     removeTill("till-2");
 
     expect(configStore.get().tills.map((till) => till.id)).toEqual(["till-1", "till-3"]);
     expect(cashupStore.get().tills["till-2"]).toBeUndefined();
-    expect(cashupStore.get().floatAmounts["till-2"]).toBeUndefined();
+    expect(cashupStore.get().floats["till-2"]).toBeUndefined();
   });
 
   it("always keeps the last till and the last safe", () => {
@@ -270,9 +368,25 @@ describe("setting up tills and safes", () => {
   it("removes a second safe and its count", () => {
     addSafe();
     const added = configStore.get().safes[1]!;
-    setSafeInput(added.id, 2, { rolls: "1", loose: "" });
+    setSafeRow(added.id, "200", { rolls: 1, loose: 0 });
     removeSafe(added.id);
     expect(configStore.get().safes).toHaveLength(1);
     expect(cashupStore.get().safes[added.id]).toBeUndefined();
+  });
+
+  it("names the first tills in the app's language until the user changes them", async () => {
+    expect(configStore.get().tills[0]?.name).toBe("Till 1");
+    await i18n.changeLanguage("es");
+    expect(configStore.get().tills[0]?.name).toBe("Caja 1");
+
+    // Once the list has been saved, the names are the user's and stay put.
+    addTill();
+    await i18n.changeLanguage("en");
+    expect(configStore.get().tills.map((till) => till.name)).toEqual([
+      "Caja 1",
+      "Caja 2",
+      "Caja 3",
+      "Caja 4",
+    ]);
   });
 });

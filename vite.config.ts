@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { webAddress } from "./build/remote.ts";
 
 // GitHub Pages serves the app under /<repo>/. The deploy workflow passes that path in
 // BASE_PATH (taken from the Pages settings, so a rename or a custom domain needs no change
@@ -32,12 +33,9 @@ function repositoryUrl(): string {
     return `${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${process.env.GITHUB_REPOSITORY}`;
   }
   try {
-    const remote = execSync("git remote get-url origin", { stdio: ["ignore", "pipe", "ignore"] })
-      .toString()
-      .trim();
-    // git@github.com:user/repo.git and https://github.com/user/repo.git → https://github.com/user/repo
-    const match = /^(?:git@|https:\/\/)([^:/]+)[:/](.+?)(?:\.git)?$/.exec(remote);
-    return match ? `https://${match[1]}/${match[2]}` : "";
+    return webAddress(
+      execSync("git remote get-url origin", { stdio: ["ignore", "pipe", "ignore"] }).toString(),
+    );
   } catch {
     return "";
   }
@@ -135,7 +133,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "build/**/*.test.ts"],
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],

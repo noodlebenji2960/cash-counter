@@ -35,10 +35,12 @@
   min-width: 0;
 }
 
-/* Each screen arrives from the side it was reached from, fast at first and then settling. */
+/* Each screen arrives from the side it was reached from, fast at first and then settling.
+   The animation only fills backwards: left applied after it ends, its transform would make
+   the screen the frame of reference for anything fixed inside it. */
 .screen {
   flex: 1;
-  animation: screen-in var(--dur-slow) var(--ease-out) both;
+  animation: screen-in var(--dur-slow) var(--ease-out) backwards;
 }
 
 .screen[data-nav="forward"] {

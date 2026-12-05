@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, field, test } from "./fixtures";
+import { expect, field, sheetsClosed, test } from "./fixtures";
 
 // From the narrowest phone still in use to a wide desktop window.
 const WIDTHS = [320, 360, 414, 600, 768, 1024, 1440];
@@ -7,17 +7,26 @@ const WIDTHS = [320, 360, 414, 600, 768, 1024, 1440];
 // Phone projects have their own fixed size; the sweep runs in the desktop browsers.
 test.skip(({ isMobile }) => isMobile, "desktop projects resize the window themselves");
 
-/** Nothing sticks out sideways: the page is exactly as wide as the window. */
+/**
+ * Nothing sticks out sideways. The page clips what is too wide instead of scrolling, so
+ * asking the document alone would always say "fine": the screen, any open sheet and anything
+ * else that clips or scrolls on its own are each asked whether their content fits.
+ */
 async function expectNoSidewaysScroll(page: Page, what: string) {
   await expect
     .poll(
       () =>
-        page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        page.evaluate(() =>
+          [
+            document.documentElement,
+            ...document.querySelectorAll(
+              ".app, dialog[open] .dialog__body, .history__table, .breakdown__clip",
+            ),
+          ].map((box) => `${box.className || "page"}: ${box.scrollWidth - box.clientWidth}`),
         ),
       { message: `${what} is wider than the window` },
     )
-    .toBeLessThanOrEqual(0);
+    .toEqual(expect.not.arrayContaining([expect.not.stringMatching(/: 0$/)]));
 }
 
 /** A control is completely inside the window, left to right. */
@@ -31,6 +40,18 @@ async function expectInsideWindow(page: Page, label: string) {
   expect(box!.width, label).toBeGreaterThanOrEqual(48);
 }
 
+test("the check for sideways scroll notices content that is too wide", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("./");
+  await expectNoSidewaysScroll(page, "the list of tills");
+  await page.evaluate(() => {
+    const wide = document.createElement("div");
+    wide.style.cssText = "width: 600px; height: 10px";
+    document.querySelector(".screen")!.append(wide);
+  });
+  await expect(expectNoSidewaysScroll(page, "a deliberately wide screen")).rejects.toThrow();
+});
+
 for (const width of WIDTHS) {
   test(`every screen fits a window ${width}px wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -39,38 +60,53 @@ for (const width of WIDTHS) {
     await page.goto("./");
     await expectNoSidewaysScroll(page, "the list of tills");
 
-    // Settings sheet
+    // Settings sheet, with a name being edited and a question on top of it
     await page.getByRole("button", { name: "Settings" }).click();
     await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+    await page.getByRole("button", { name: "Rename Till 1" }).click();
     await expectNoSidewaysScroll(page, "settings");
+    await page.getByRole("button", { name: "Delete all data" }).click();
+    await expectNoSidewaysScroll(page, "a question in settings");
+    await page.getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("button", { name: "Done" }).click();
+    await sheetsClosed(page);
 
-    // A till, with the weight column switched on (the tightest layout) and long numbers
+    // A till, with the weight column switched on (the tightest layout), long numbers, a
+    // row that says what is wrong with it and a float that cannot be made
     await page.getByRole("link", { name: /Till 1/ }).click();
     await page.getByRole("button", { name: "More options" }).click();
     await page.getByRole("switch", { name: "Show weight" }).check();
     await page.getByRole("button", { name: "Close" }).click();
-    // The sheet slides away first; until then the page behind it cannot be typed in.
-    await expect(page.getByRole("dialog")).toBeHidden();
+    await sheetsClosed(page);
     await field(page, "€200 quantity").fill("9999");
     await field(page, "€0.01 quantity").fill("9999");
+    await field(page, "€2 weight in grams").fill("90");
+    await field(page, "€5 total").fill("3");
+    await field(page, "Float target (€)").fill("1999999.50");
+    await expect(page.getByRole("alert")).toHaveCount(2);
     await page.getByRole("button", { name: /Float breakdown/ }).click();
     await expectNoSidewaysScroll(page, "a till with weights");
     for (const label of ["€200 quantity", "€0.01 weight in grams", "€0.01 total"]) {
       await expectInsideWindow(page, label);
     }
-    await expect(page.getByTestId("total-cash")).toBeVisible();
+    // Both figures of the total are readable in full.
+    for (const id of ["total-cash", "to-bank"]) {
+      const figure = page.getByTestId(id);
+      await expect(figure).toBeVisible();
+      const box = (await figure.boundingBox())!;
+      expect(box.x, id).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, id).toBeLessThanOrEqual(width);
+    }
 
     // History
-    await page.getByRole("button", { name: "More options" }).click();
-    await page.getByRole("button", { name: "View history" }).click();
+    await page.goto("./#/history");
     await page.getByRole("button", { name: "Show table" }).click();
     await expectNoSidewaysScroll(page, "history");
     const chart = await page.locator(".chart svg").boundingBox();
     expect(chart!.x + chart!.width, "the history chart").toBeLessThanOrEqual(width);
 
     // A safe
-    await page.goto("./#/safe/safe-1");
+    await page.goto("./#/safes/safe-1");
     await field(page, "€2 rolls").fill("9999");
     await field(page, "€0.50 loose").fill("99999");
     await field(page, "Other item 1 name").fill("A rather long description of something");

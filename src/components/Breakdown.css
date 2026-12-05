@@ -42,7 +42,7 @@
 
 .breakdown__sum {
   color: var(--text-2);
-  font-weight: 400;
+  font-weight: var(--regular);
 }
 
 .breakdown__toggle:active .breakdown__sum {
@@ -81,16 +81,24 @@
   border-collapse: collapse;
 }
 
+/* Close together inside, with the panel's own margin at either end: three columns and a
+   long amount have to fit across a small phone. */
 .breakdown__table td,
 .breakdown__table th {
-  padding: var(--space-1) var(--space-4);
+  padding: var(--space-1) var(--space-2);
   border-top: 1px solid var(--rule);
   text-align: right;
 }
 
 .breakdown__table td:first-child,
 .breakdown__table th:first-child {
+  padding-left: var(--space-4);
   text-align: left;
+}
+
+.breakdown__table td:last-child,
+.breakdown__table th:last-child {
+  padding-right: var(--space-4);
 }
 
 .breakdown__table td:first-child {
@@ -101,5 +109,5 @@
 .breakdown__table tfoot th,
 .breakdown__table tfoot td {
   padding-block: var(--space-3);
-  font-weight: 700;
+  font-weight: var(--bold);
 }

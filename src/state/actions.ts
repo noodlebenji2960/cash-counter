@@ -1,103 +1,106 @@
-/** Every change the user can make. Changes to counts also update the history. */
+/** Every change the user can make. Counting also writes the history. */
 
 import { track } from "../analytics/analytics";
 import { denominations } from "../domain/currency";
-import { recordSnapshot } from "../domain/history";
-import type {
-  CashupStates,
-  OtherEntry,
-  SafeEntry,
-  SafeInput,
-  Settings,
-  TillInput,
-  TillInputs,
-} from "../domain/types";
-import i18n from "../i18n";
-import { DEFAULT_FLOAT, cashupStore, configStore, historyStore, settingsStore } from "./stores";
+import { recordPoint, sameCents, samePieces } from "../domain/history";
+import type { Cents, Pieces } from "../domain/money";
+import { safeTotals, type OtherItem, type SafeRow } from "../domain/safe";
+import { tillPieces, type TillRow } from "../domain/till";
+import type { Cashup, SafeCount, Settings } from "../domain/types";
+import i18n, { isLanguage } from "../i18n";
+import { MAX_FLOAT, cashupStore, configStore, historyStore, settingsStore } from "./stores";
 
 export const generateId = (): string =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-/** A till with nothing counted: every denomination present and at zero. */
-export const createDefaultInputs = (): TillInputs =>
-  Object.fromEntries(
-    denominations.map((d) => [
-      d.value,
-      { qty: "0", total: "0", ...(d.weight ? { weight: "" } : {}) },
-    ]),
-  );
+const emptySafe = (): SafeCount => ({ rows: {}, others: [], lastUpdated: 0 });
 
-const emptySafe = (): SafeEntry => ({ inputs: {}, others: [], lastUpdated: 0 });
+// ── History ───────────────────────────────────────────────────────────────────
+// Written when something is counted, and only then: clearing or removing a till, or changing
+// its float, leaves the record of earlier counts alone.
 
-function updateCashup(update: (prev: CashupStates) => CashupStates): void {
-  cashupStore.set(update);
-  const next = cashupStore.get();
-  historyStore.set((history) => recordSnapshot(history, next, Date.now()));
+function recordTills(): void {
+  const { tills } = cashupStore.get();
+  const pieces: Pieces = {};
+  for (const { id } of configStore.get().tills) {
+    for (const [key, qty] of Object.entries(tillPieces(tills[id]?.rows, denominations))) {
+      pieces[key] = (pieces[key] ?? 0) + qty;
+    }
+  }
+  const counted = Object.values(pieces).some((qty) => qty > 0);
+  historyStore.set((history) => {
+    // Typing a zero into tills that were never counted is not a count.
+    if (history.tills.length === 0 && !counted) return history;
+    const points = recordPoint(history.tills, { timestamp: Date.now(), pieces }, samePieces);
+    return points === history.tills ? history : { ...history, tills: points };
+  });
+}
+
+function recordSafes(): void {
+  const { safes } = cashupStore.get();
+  const cents = configStore
+    .get()
+    .safes.reduce(
+      (sum, { id }) =>
+        sum + safeTotals(safes[id]?.rows, safes[id]?.others, denominations).grandTotal,
+      0,
+    );
+  historyStore.set((history) => {
+    if (history.safes.length === 0 && cents === 0) return history;
+    const points = recordPoint(history.safes, { timestamp: Date.now(), cents }, sameCents);
+    return points === history.safes ? history : { ...history, safes: points };
+  });
 }
 
 // ── Counting ──────────────────────────────────────────────────────────────────
 
-export function setTillInput(tillId: string, denomValue: number, value: TillInput): void {
-  updateCashup((prev) => ({
+export function setTillRow(tillId: string, key: string, row: TillRow): void {
+  cashupStore.set((prev) => ({
     ...prev,
     tills: {
       ...prev.tills,
-      [tillId]: {
-        inputs: { ...prev.tills[tillId]?.inputs, [denomValue]: value },
-        lastUpdated: Date.now(),
-      },
+      [tillId]: { rows: { ...prev.tills[tillId]?.rows, [key]: row }, lastUpdated: Date.now() },
     },
   }));
+  recordTills();
 }
 
-export function setSafeInput(safeId: string, denomValue: number, value: SafeInput): void {
-  updateCashup((prev) => {
+function updateSafe(safeId: string, update: (safe: SafeCount) => Partial<SafeCount>): void {
+  cashupStore.set((prev) => {
     const safe = prev.safes[safeId] ?? emptySafe();
     return {
       ...prev,
-      safes: {
-        ...prev.safes,
-        [safeId]: {
-          ...safe,
-          inputs: { ...safe.inputs, [denomValue]: value },
-          lastUpdated: Date.now(),
-        },
-      },
+      safes: { ...prev.safes, [safeId]: { ...safe, ...update(safe), lastUpdated: Date.now() } },
     };
   });
+  recordSafes();
 }
 
-export function setSafeOthers(safeId: string, others: OtherEntry[]): void {
-  updateCashup((prev) => ({
-    ...prev,
-    safes: {
-      ...prev.safes,
-      [safeId]: { ...(prev.safes[safeId] ?? emptySafe()), others, lastUpdated: Date.now() },
-    },
-  }));
+export function setSafeRow(safeId: string, key: string, row: SafeRow): void {
+  updateSafe(safeId, (safe) => ({ rows: { ...safe.rows, [key]: row } }));
 }
 
-export function setFloatAmount(tillId: string, amount: number): void {
-  updateCashup((prev) => ({
-    ...prev,
-    floatAmounts: { ...prev.floatAmounts, [tillId]: amount },
-  }));
+export function setSafeOthers(safeId: string, others: OtherItem[]): void {
+  updateSafe(safeId, () => ({ others }));
+}
+
+/** The float a till is meant to keep. */
+export function setFloat(tillId: string, cents: Cents): void {
+  if (!Number.isFinite(cents) || cents < 0 || cents > MAX_FLOAT) return;
+  cashupStore.set((prev) => ({ ...prev, floats: { ...prev.floats, [tillId]: Math.round(cents) } }));
 }
 
 export function clearTill(tillId: string): void {
   track({ name: "count_cleared", params: { kind: "till" } });
-  updateCashup((prev) => ({
+  cashupStore.set((prev) => ({
     ...prev,
-    tills: {
-      ...prev.tills,
-      [tillId]: { inputs: createDefaultInputs(), lastUpdated: Date.now() },
-    },
+    tills: { ...prev.tills, [tillId]: { rows: {}, lastUpdated: Date.now() } },
   }));
 }
 
 export function clearSafe(safeId: string): void {
   track({ name: "count_cleared", params: { kind: "safe" } });
-  updateCashup((prev) => ({
+  cashupStore.set((prev) => ({
     ...prev,
     safes: { ...prev.safes, [safeId]: { ...emptySafe(), lastUpdated: Date.now() } },
   }));
@@ -112,54 +115,41 @@ function nextName(key: "tillName" | "safeName", taken: string[]): string {
   return i18n.t(key, { n });
 }
 
-export function addTill(): void {
-  track({ name: "item_added", params: { kind: "till" } });
+function addItem(kind: "tills" | "safes", nameKey: "tillName" | "safeName"): void {
   configStore.set((config) => ({
     ...config,
-    tills: [
-      ...config.tills,
+    [kind]: [
+      ...config[kind],
       {
         id: generateId(),
         name: nextName(
-          "tillName",
-          config.tills.map((till) => till.name),
+          nameKey,
+          config[kind].map((item) => item.name),
         ),
-        defaultFloat: DEFAULT_FLOAT,
       },
     ],
   }));
+}
+
+function renameItem(kind: "tills" | "safes", id: string, name: string): void {
+  configStore.set((config) => ({
+    ...config,
+    [kind]: config[kind].map((item) => (item.id === id ? { ...item, name } : item)),
+  }));
+}
+
+export function addTill(): void {
+  track({ name: "item_added", params: { kind: "till" } });
+  addItem("tills", "tillName");
 }
 
 export function addSafe(): void {
   track({ name: "item_added", params: { kind: "safe" } });
-  configStore.set((config) => ({
-    ...config,
-    safes: [
-      ...config.safes,
-      {
-        id: generateId(),
-        name: nextName(
-          "safeName",
-          config.safes.map((safe) => safe.name),
-        ),
-      },
-    ],
-  }));
+  addItem("safes", "safeName");
 }
 
-export function renameTill(tillId: string, name: string): void {
-  configStore.set((config) => ({
-    ...config,
-    tills: config.tills.map((till) => (till.id === tillId ? { ...till, name } : till)),
-  }));
-}
-
-export function renameSafe(safeId: string, name: string): void {
-  configStore.set((config) => ({
-    ...config,
-    safes: config.safes.map((safe) => (safe.id === safeId ? { ...safe, name } : safe)),
-  }));
-}
+export const renameTill = (tillId: string, name: string): void => renameItem("tills", tillId, name);
+export const renameSafe = (safeId: string, name: string): void => renameItem("safes", safeId, name);
 
 /** Removes a till and its count. The last till stays: the app needs one. */
 export function removeTill(tillId: string): void {
@@ -169,10 +159,10 @@ export function removeTill(tillId: string): void {
     ...config,
     tills: config.tills.filter((till) => till.id !== tillId),
   }));
-  updateCashup((prev) => {
+  cashupStore.set((prev): Cashup => {
     const { [tillId]: _till, ...tills } = prev.tills;
-    const { [tillId]: _float, ...floatAmounts } = prev.floatAmounts;
-    return { ...prev, tills, floatAmounts };
+    const { [tillId]: _float, ...floats } = prev.floats;
+    return { ...prev, tills, floats };
   });
 }
 
@@ -184,7 +174,7 @@ export function removeSafe(safeId: string): void {
     ...config,
     safes: config.safes.filter((safe) => safe.id !== safeId),
   }));
-  updateCashup((prev) => {
+  cashupStore.set((prev): Cashup => {
     const { [safeId]: _safe, ...safes } = prev.safes;
     return { ...prev, safes };
   });
@@ -195,10 +185,9 @@ export function removeSafe(safeId: string): void {
 export function updateSettings(patch: Partial<Settings>): void {
   const onOff = (on: boolean) => (on ? "on" : "off");
   if (patch.language !== undefined) {
-    track({
-      name: "setting_changed",
-      params: { setting: "language", value: patch.language ?? "auto" },
-    });
+    const language =
+      patch.language !== null && isLanguage(patch.language) ? patch.language : "auto";
+    track({ name: "setting_changed", params: { setting: "language", value: language } });
   }
   if (patch.theme !== undefined) {
     track({ name: "setting_changed", params: { setting: "theme", value: patch.theme } });

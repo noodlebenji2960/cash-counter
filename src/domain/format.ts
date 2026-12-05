@@ -1,6 +1,10 @@
-/** Locale-aware text for amounts, dates and denominations, all derived from Intl. */
+/**
+ * Locale-aware text for amounts, dates and denominations, all derived from Intl. Amounts
+ * arrive in cents; this is the one place that turns them into currency units.
+ */
 
 import { CURRENCY_CODE, type Denomination } from "./currency";
+import type { Cents } from "./money";
 
 // Building an Intl formatter is slow compared with using one, and a count re-renders often.
 const numberFormats = new Map<string, Intl.NumberFormat>();
@@ -27,20 +31,31 @@ function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.D
 }
 
 /** "€1,234.50" / "1.234,50 €" */
-export function formatMoney(amount: number, locale: string): string {
-  return numberFormat(locale, { style: "currency", currency: CURRENCY_CODE }).format(amount);
+export function formatMoney(cents: Cents, locale: string): string {
+  return numberFormat(locale, { style: "currency", currency: CURRENCY_CODE }).format(cents / 100);
 }
 
 /** For chart axes: whole amounts without decimals, compact from 10,000 up ("€10K"). */
-export function formatAxisMoney(amount: number, locale: string, axisMax: number): string {
-  const whole = Number.isInteger(amount);
+export function formatAxisMoney(cents: Cents, locale: string, axisMax: Cents): string {
+  const whole = cents % 100 === 0;
   return numberFormat(locale, {
     style: "currency",
     currency: CURRENCY_CODE,
-    notation: axisMax >= 10_000 ? "compact" : "standard",
+    notation: axisMax >= 1_000_000 ? "compact" : "standard",
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: whole ? 0 : 2,
-  }).format(amount);
+  }).format(cents / 100);
+}
+
+/** A plain number the way the locale writes it: "999,999" / "999.999". */
+export function formatNumber(value: number, locale: string): string {
+  return numberFormat(locale, {}).format(value);
+}
+
+/** The character between whole and fraction in this locale: "." or ",". */
+export function decimalSeparator(locale: string): string {
+  const parts = numberFormat(locale, { minimumFractionDigits: 1 }).formatToParts(1.5);
+  return parts.find((part) => part.type === "decimal")?.value ?? ".";
 }
 
 /** "5 Dec 2026, 03:10" */
@@ -67,18 +82,18 @@ export function currencySymbol(locale: string): string {
 
 /** Full name of a denomination for labels and screen readers: "€50", "€0.50". */
 export function denominationLabel(d: Denomination, locale: string): string {
-  const whole = Number.isInteger(d.value);
+  const whole = d.cents % 100 === 0;
   return numberFormat(locale, {
     style: "currency",
     currency: CURRENCY_CODE,
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: whole ? 0 : 2,
-  }).format(d.value);
+  }).format(d.cents / 100);
 }
 
 /** The short text printed on the picture of a piece: "50" on a note, "2€" and "50c" on coins. */
 export function denominationFace(d: Denomination, locale: string): string {
-  if (d.kind === "note") return String(d.value);
-  if (d.value >= 1) return `${d.value}${currencySymbol(locale)}`;
-  return `${Math.round(d.value * 100)}c`;
+  if (d.kind === "note") return String(d.cents / 100);
+  if (d.cents >= 100) return `${d.cents / 100}${currencySymbol(locale)}`;
+  return `${d.cents}c`;
 }

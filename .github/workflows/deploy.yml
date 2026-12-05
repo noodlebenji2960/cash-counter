@@ -24,7 +24,7 @@ jobs:
     name: Build for Pages
     needs: ci
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -41,6 +41,25 @@ jobs:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}/
           # Repository variable; while it is not set the site has no analytics at all.
           VITE_GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
+      # The checks above tested a build made for the tests. This one is what goes live, so it
+      # is tried too, as a computer and as a phone, before anyone can be served it.
+      - name: Install a test browser (Chromium)
+        run: npx playwright install --with-deps chromium
+      - name: Try the very build that is about to be published
+        run: npx playwright test --grep @smoke
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          E2E_ENGINES: chromium
+          E2E_PREBUILT: "1"
+      - name: Keep the report when something failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-pages-build
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist

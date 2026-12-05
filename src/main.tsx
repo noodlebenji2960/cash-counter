@@ -27,6 +27,10 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
       <App />
+    </ErrorBoundary>
+    {/* Apart from the screens: when one of them has crashed, the notice that a fixed
+        version is ready can still appear. If the notices themselves break, they go quiet. */}
+    <ErrorBoundary fallback={null}>
       <Notices />
     </ErrorBoundary>
   </StrictMode>,

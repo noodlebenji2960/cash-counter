@@ -75,14 +75,19 @@
   --text-2xl: 2.5rem;
   --text-hero: 3rem;
   --light: 300; /* large type is light */
+  --regular: 400;
   --strong: 600;
+  --bold: 700; /* figures that have to stand out */
 
   /* Motion: things arrive fast and settle gently, and nothing bounces. */
   --ease-out: cubic-bezier(0.1, 0.9, 0.2, 1);
   --ease-in: cubic-bezier(0.7, 0, 1, 0.5);
   --dur-fast: 120ms;
+  --dur-exit: 180ms; /* things leave a little faster than they arrive */
   --dur: 200ms;
   --dur-slow: 400ms;
+  --dur-draw: 700ms; /* the history line drawing itself */
+  --stagger: 60ms; /* between tiles arriving one after another */
 }
 
 :root[data-theme="light"] {

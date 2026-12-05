@@ -1,6 +1,10 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 export const GA_ID = "G-E2E0000000";
+
+/** Where the app keeps things in localStorage (src/state/storageKeys.ts). */
+export const storageKey = (name: "config" | "cashup" | "history" | "settings") =>
+  `cash-counter:2:${name}`;
 
 type Fixtures = {
   /**
@@ -41,10 +45,12 @@ export const test = base.extend<Fixtures>({
 
     if (consent !== null) {
       // Runs on every load, so only fill in the answer while nothing is stored yet.
-      await page.addInitScript((analytics) => {
-        const key = "cash-counter:settings";
-        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ analytics }));
-      }, consent);
+      await page.addInitScript(
+        ({ key, analytics }) => {
+          if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ analytics }));
+        },
+        { key: storageKey("settings"), analytics: consent },
+      );
     }
     await provide(page);
     expect(errors).toEqual([]);
@@ -57,11 +63,24 @@ export { expect };
 export const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 
 /** Open the app and go into a till or safe from its list. */
-export async function openItem(page: Page, name: string, tab?: "Safe") {
+export async function openItem(page: Page, name: string, tab?: "Safes") {
   await page.goto("./");
   if (tab) await page.getByRole("link", { name: tab, exact: true }).click();
   await page.getByRole("link", { name: new RegExp(name) }).click();
 }
+
+/** Press a control the way this device does: a finger on a phone, the mouse elsewhere. */
+export async function press(
+  control: Locator,
+  isMobile: boolean,
+  position?: { x: number; y: number },
+) {
+  if (isMobile) await control.tap({ position });
+  else await control.click({ position });
+}
+
+/** Wait until no sheet is open: while one slides away, the page behind cannot be typed in. */
+export const sheetsClosed = (page: Page) => expect(page.locator("dialog[open]")).toHaveCount(0);
 
 /** What the page has queued for Google's tag, as plain arrays. */
 export const queued = (page: Page) =>

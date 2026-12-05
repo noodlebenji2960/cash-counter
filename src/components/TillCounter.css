@@ -1,9 +1,56 @@
 /* Every one-column grid here says its column may shrink: left to itself, a column grows to
    fit its widest content and would push the count off the side of a small phone. */
 .till {
+  /* How tall the strip with the total is; rows brought into view stop just below it. */
+  --strip: 4rem;
+
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
+  gap: var(--space-4);
+}
+
+/* On a phone the side column is no column at all: its parts join the page's single column,
+   which lets the total leave its place in the reading order and sit above the count. */
+.till__side {
+  display: contents;
+}
+
+/* The answer to "how much is in this till", and how much of it goes to the bank. On a phone
+   it is a strip that stays at the top of the screen while the rows scroll beneath it. */
+.till__total {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 1;
+  order: -1;
+  display: flex;
+  /* Side by side; one under the other only when the amounts are too long for that. */
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  min-height: var(--strip);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+}
+
+.till__total div {
+  min-width: 0;
+}
+
+.till__total div:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+
+/* Both amounts the same size, so they and their labels line up. A little smaller on the
+   narrowest phones, where two amounts in the thousands still have to stand side by side;
+   an amount longer than the screen breaks rather than being cut off. */
+.till__total dd {
+  margin: 0;
+  font-size: clamp(1.125rem, 5.5vw, 1.5rem);
+  font-weight: var(--light);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .till__results {
@@ -11,32 +58,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   align-content: start;
-}
-
-.till__summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-}
-
-/* The answer to "how much is in this till": a solid tile, the figure large and light. */
-.till__total {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-4);
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: var(--text-sm);
-  font-weight: var(--strong);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.till__total strong {
-  font-size: var(--text-hero);
-  font-weight: var(--light);
-  letter-spacing: 0;
-  line-height: 1.05;
 }
 
 .till__float {
@@ -51,7 +72,13 @@
   width: 7.5rem;
 }
 
-/* A band nobody can miss: the float cannot be made from what was counted. */
+/* The till holds less than its float: worth saying, not worth alarm. */
+.till__note {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+/* A band nobody can miss: no choice of the pieces counted adds up to the float. */
 .till__warning {
   display: flex;
   gap: var(--space-2);
@@ -68,15 +95,38 @@
   height: 20px;
 }
 
-/* Room for two columns: the count on the left, what it comes to on the right. */
+/* Room for two columns: the count on the left, what it comes to on the right, where the
+   total is a tile at the head of the column instead of a strip. */
 @media (min-width: 880px) {
   .till {
+    --strip: 0rem;
+
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
+    gap: var(--space-5);
   }
 
-  .till__results {
+  .till__side {
     position: sticky;
     top: var(--space-4);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .till__total {
+    position: static;
+    order: 0;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-4);
+  }
+
+  .till__total div:first-child dd {
+    font-size: var(--text-hero);
+    line-height: 1.05;
+  }
+
+  .till__total div:last-child dd {
+    font-size: var(--text-xl);
   }
 }

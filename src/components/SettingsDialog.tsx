@@ -1,8 +1,8 @@
 import { Check, Download, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { consentStatus } from "../analytics/analytics";
-import type { ThemePreference } from "../domain/types";
+import type { Item, ThemePreference } from "../domain/types";
 import { SUPPORTED_LANGUAGES, languageName } from "../i18n";
 import {
   addSafe,
@@ -17,12 +17,12 @@ import { promptInstall, useInstallState } from "../state/install";
 import { useStore } from "../state/persistentStore";
 import { configStore, settingsStore } from "../state/stores";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { DataSettings } from "./DataSettings";
 import { Dialog } from "./Dialog";
 import { PrivacyDialog } from "./PrivacyDialog";
 import "./SettingsDialog.css";
 import { Switch } from "./Switch";
 
-type Item = { id: string; name: string };
 type Kind = "till" | "safe";
 
 const THEMES: { value: ThemePreference; label: "themeSystem" | "themeLight" | "themeDark" }[] = [
@@ -36,7 +36,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** Set up tills and safes, and choose language and appearance. */
+/** Set up tills and safes, choose language and appearance, and look after the data. */
 export function SettingsDialog({ open, onClose }: Props) {
   const { t } = useTranslation();
   const config = useStore(configStore);
@@ -76,7 +76,7 @@ export function SettingsDialog({ open, onClose }: Props) {
         />
 
         <section className="settings__section">
-          <h3 className="settings__heading" id="settings-language">
+          <h3 className="settings__heading caps" id="settings-language">
             {t("language")}
           </h3>
           <select
@@ -95,7 +95,7 @@ export function SettingsDialog({ open, onClose }: Props) {
         </section>
 
         <fieldset className="settings__section settings__themes">
-          <legend className="settings__heading">{t("appearance")}</legend>
+          <legend className="settings__heading caps">{t("appearance")}</legend>
           {THEMES.map(({ value, label }) => (
             <label key={value} className="settings__theme pressable">
               <input
@@ -114,7 +114,7 @@ export function SettingsDialog({ open, onClose }: Props) {
             the manual steps on iPhone and iPad, nothing once it is installed. */}
         {(install === "prompt" || install === "ios") && (
           <section className="settings__section">
-            <h3 className="settings__heading">{t("install")}</h3>
+            <h3 className="settings__heading caps">{t("install")}</h3>
             <p className="settings__note">{t("installBenefit")}</p>
             {install === "prompt" ? (
               <button type="button" className="button" onClick={() => void promptInstall()}>
@@ -122,13 +122,18 @@ export function SettingsDialog({ open, onClose }: Props) {
                 {t("installApp")}
               </button>
             ) : (
-              <p>{t("installIosHint")}</p>
+              <>
+                <p>{t("installIosHint")}</p>
+                <p className="settings__note">{t("installIosData")}</p>
+              </>
             )}
           </section>
         )}
 
+        <DataSettings />
+
         <section className="settings__section">
-          <h3 className="settings__heading">{t("privacy")}</h3>
+          <h3 className="settings__heading caps">{t("privacy")}</h3>
           {consent !== "unavailable" && (
             <Switch
               label={t("analyticsSetting")}
@@ -136,7 +141,6 @@ export function SettingsDialog({ open, onClose }: Props) {
               onChange={(analytics) => updateSettings({ analytics })}
             />
           )}
-          <p className="settings__note">{t("dataNote")}</p>
           <button type="button" className="button" onClick={() => setPrivacyOpen(true)}>
             {t("privacyDetails")}
           </button>
@@ -177,19 +181,29 @@ type ItemsSectionProps = {
 /** The list of tills (or safes) with add, rename and remove. */
 function ItemsSection({ title, addLabel, items, onAdd, onRename, onRemove }: ItemsSectionProps) {
   const { t } = useTranslation();
-  // The name before editing started, so an emptied field can be put back.
+  // The name before editing started: Escape, or an emptied field, puts it back.
   const [editing, setEditing] = useState<{ id: string; before: string } | null>(null);
 
-  const finishEditing = () => {
+  // When editing ends, focus goes back to the pencil it started from.
+  const pencils = useRef(new Map<string, HTMLButtonElement>());
+  const focusPencil = useRef<string | null>(null);
+  useEffect(() => {
+    if (editing || focusPencil.current === null) return;
+    pencils.current.get(focusPencil.current)?.focus();
+    focusPencil.current = null;
+  });
+
+  const finish = (how: { keep: boolean; refocus: boolean }) => {
     if (!editing) return;
     const item = items.find((candidate) => candidate.id === editing.id);
-    if (item && item.name.trim() === "") onRename(item.id, editing.before);
+    if (item && (!how.keep || item.name.trim() === "")) onRename(item.id, editing.before);
+    if (how.refocus) focusPencil.current = editing.id;
     setEditing(null);
   };
 
   return (
     <section className="settings__section">
-      <h3 className="settings__heading">{title}</h3>
+      <h3 className="settings__heading caps">{title}</h3>
       <ul className="settings__items">
         {items.map((item) => {
           const isEditing = editing?.id === item.id;
@@ -201,32 +215,62 @@ function ItemsSection({ title, addLabel, items, onAdd, onRename, onRemove }: Ite
                   aria-label={t("itemName", { name: editing.before })}
                   value={item.name}
                   maxLength={40}
+                  enterKeyHint="done"
                   // The user just pressed the pencil on this row: typing goes here next.
                   // oxlint-disable-next-line jsx-a11y/no-autofocus
                   autoFocus
                   onChange={(event) => onRename(item.id, event.target.value)}
-                  onBlur={finishEditing}
+                  // Leaving the field in any way keeps the name. Focus follows the user if
+                  // they went to another control, and returns to the pencil otherwise.
+                  onBlur={(event) => {
+                    const next = event.relatedTarget;
+                    finish({
+                      keep: true,
+                      refocus: !(next instanceof HTMLElement) || next.dataset.role === "save",
+                    });
+                  }}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") finishEditing();
+                    if (event.key === "Enter") {
+                      // Used up here: focus is about to move to the pencil, and the rest of
+                      // this key press must not land there and press it.
+                      event.preventDefault();
+                      finish({ keep: true, refocus: true });
+                    }
+                    if (event.key === "Escape") {
+                      // Escape gives up the rename; it must not close the whole sheet too.
+                      event.preventDefault();
+                      event.stopPropagation();
+                      finish({ keep: false, refocus: true });
+                    }
                   }}
                 />
               ) : (
                 <span className="settings__name">{item.name}</span>
               )}
+              {/* Two buttons with keys of their own, so that one never turns into the other
+                  under a finger: pressing the tick blurs the field first, and a click that
+                  then landed on a recycled button would start the rename all over again. */}
               {isEditing ? (
                 <button
+                  key="save"
                   type="button"
                   className="icon-button"
                   aria-label={t("save")}
-                  onClick={finishEditing}
+                  data-role="save"
+                  onClick={() => finish({ keep: true, refocus: true })}
                 >
                   <Check aria-hidden="true" />
                 </button>
               ) : (
                 <button
+                  key="rename"
                   type="button"
                   className="icon-button"
                   aria-label={t("renameItem", { name: item.name })}
+                  ref={(button) => {
+                    if (button) pencils.current.set(item.id, button);
+                    else pencils.current.delete(item.id);
+                  }}
                   onClick={() => setEditing({ id: item.id, before: item.name })}
                 >
                   <Pencil aria-hidden="true" />

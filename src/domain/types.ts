@@ -1,63 +1,42 @@
-/** What the user typed for one denomination in a till. Amounts are kept as typed strings. */
-export interface TillInput {
-  qty: string;
-  total: string;
-  /** Grams; only present for denominations that can be weighed. */
-  weight?: string;
-}
+/** What the app keeps: the tills and safes that exist, what was counted in them, and settings. */
 
-/** Keyed by the denomination's face value ("0.5", "20"…). */
-export type TillInputs = Record<string, TillInput>;
+import type { Cents } from "./money";
+import type { OtherItem, SafeRows } from "./safe";
+import type { TillRows } from "./till";
 
-/** What the user typed for one denomination in a safe. */
-export interface SafeInput {
-  rolls: string;
-  loose: string;
-}
-
-export type SafeInputs = Record<string, SafeInput>;
-
-/** A free-form line in a safe (vouchers, foreign cash…). */
-export interface OtherEntry {
-  id: string;
-  name: string;
-  value: string;
-}
-
-export interface TillEntry {
-  inputs: TillInputs;
-  lastUpdated: number;
-}
-
-export interface SafeEntry {
-  inputs: SafeInputs;
-  others: OtherEntry[];
-  lastUpdated: number;
-}
-
-/** Everything that has been counted, keyed by till or safe id. */
-export interface CashupStates {
-  tills: Record<string, TillEntry>;
-  safes: Record<string, SafeEntry>;
-  /** Float target per till id, once the user has changed it from the default. */
-  floatAmounts: Record<string, number>;
-}
-
-export interface Till {
-  id: string;
-  name: string;
-  defaultFloat: number;
-}
-
-export interface Safe {
+/** A till or a safe the user has set up. */
+export interface Item {
   id: string;
   name: string;
 }
 
 /** The tills and safes the user has set up. */
 export interface Config {
-  tills: Till[];
-  safes: Safe[];
+  tills: Item[];
+  safes: Item[];
+}
+
+export interface TillCount {
+  rows: TillRows;
+  lastUpdated: number;
+}
+
+export interface SafeCount {
+  rows: SafeRows;
+  others: OtherItem[];
+  lastUpdated: number;
+}
+
+/** Everything that has been counted, filed under the id of its till or safe. */
+export interface Cashup {
+  tills: Record<string, TillCount>;
+  safes: Record<string, SafeCount>;
+  /**
+   * The float each till is meant to keep, once the user has changed it from the default.
+   * A setting rather than a count, but kept here so that changing it does not save the list
+   * of tills (which until then follows the app's language).
+   */
+  floats: Record<string, Cents>;
 }
 
 export type ThemePreference = "system" | "light" | "dark";
@@ -72,10 +51,5 @@ export interface Settings {
   analytics: boolean | null;
 }
 
-/** One point in the history: everything counted at that moment. */
-export interface HistoryEntry {
-  timestamp: number;
-  cashupStates: CashupStates;
-}
-
-export type ScreenType = "tills" | "safe";
+/** The two lists the app is made of. */
+export type ScreenType = "tills" | "safes";

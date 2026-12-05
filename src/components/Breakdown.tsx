@@ -1,9 +1,9 @@
 import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { fromCents, toCents } from "../domain/calculations";
-import type { Denomination } from "../domain/currency";
+import { denomKey, denominations } from "../domain/currency";
 import { formatMoney } from "../domain/format";
+import type { Cents, Pieces } from "../domain/money";
 import { Amount } from "./Amount";
 import "./Breakdown.css";
 import { DenominationGlyph } from "./DenominationGlyph";
@@ -11,20 +11,18 @@ import { useLocale } from "../i18n/useLocale";
 
 type Props = {
   title: string;
-  /** Pieces per denomination value. */
-  breakdown: Record<number, number>;
-  total: number;
-  denominations: Denomination[];
+  pieces: Pieces;
+  total: Cents;
   defaultOpen?: boolean;
 };
 
 /** A fold-away list of which pieces make up an amount (the float, or the banking). */
-export function Breakdown({ title, breakdown, total, denominations, defaultOpen = true }: Props) {
+export function Breakdown({ title, pieces, total, defaultOpen = true }: Props) {
   const { t } = useTranslation();
   const locale = useLocale();
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
-  const rows = denominations.filter((d) => (breakdown[d.value] ?? 0) > 0);
+  const rows = denominations.filter((d) => (pieces[denomKey(d)] ?? 0) > 0);
 
   return (
     <section className={`breakdown card ${open ? "breakdown--open" : ""}`}>
@@ -57,16 +55,14 @@ export function Breakdown({ title, breakdown, total, denominations, defaultOpen 
             </thead>
             <tbody>
               {rows.map((d) => {
-                const pieces = breakdown[d.value] ?? 0;
+                const count = pieces[denomKey(d)] ?? 0;
                 return (
-                  <tr key={d.value}>
+                  <tr key={d.cents}>
                     <td>
                       <DenominationGlyph denomination={d} labelled />
                     </td>
-                    <td className="num">× {pieces}</td>
-                    <td className="num">
-                      {formatMoney(fromCents(pieces * toCents(d.value)), locale)}
-                    </td>
+                    <td className="num">× {count}</td>
+                    <td className="num">{formatMoney(count * d.cents, locale)}</td>
                   </tr>
                 );
               })}

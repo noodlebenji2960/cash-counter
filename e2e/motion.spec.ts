@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { expect, field, openItem, test } from "./fixtures";
+import { expect, field, openItem, storageKey, test } from "./fixtures";
 
 /** user-select as the browser applies it (WebKit still reports it under its prefix). */
 const userSelect = (locator: Locator) =>
@@ -15,8 +15,9 @@ test.describe("pressing things", () => {
   test("no button's label can be selected like text", async ({ page }) => {
     await page.goto("./");
     // Tabs, cards and the settings button on the list…
-    expect(await userSelect(page.getByRole("link", { name: "Safe", exact: true }))).toBe("none");
+    expect(await userSelect(page.getByRole("link", { name: "Safes", exact: true }))).toBe("none");
     expect(await userSelect(page.getByRole("link", { name: /Till 1/ }))).toBe("none");
+    expect(await userSelect(page.getByRole("link", { name: "History" }))).toBe("none");
     expect(await userSelect(page.getByRole("button", { name: "Settings" }))).toBe("none");
 
     // …every control in Settings…
@@ -50,7 +51,7 @@ test.describe("movement", () => {
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page.locator(".screen")).toHaveAttribute("data-nav", "back");
 
-    await page.getByRole("link", { name: "Safe", exact: true }).click();
+    await page.getByRole("link", { name: "Safes", exact: true }).click();
     await expect(page.locator(".screen")).toHaveAttribute("data-nav", "tab");
   });
 
@@ -109,18 +110,15 @@ test.describe("movement", () => {
     await openItem(page, "Till 1");
     await field(page, "€50 quantity").fill("3");
     // A second count, a day earlier, so that there is a line to draw.
-    await page.evaluate(() => {
-      const key = "cash-counter:history";
-      const history = JSON.parse(localStorage.getItem(key) ?? "[]") as { timestamp: number }[];
-      const first = history[0]!;
-      localStorage.setItem(
-        key,
-        JSON.stringify([
-          { ...first, timestamp: first.timestamp - 24 * 60 * 60 * 1000 },
-          ...history,
-        ]),
-      );
-    });
+    await page.evaluate((key) => {
+      const history = JSON.parse(localStorage.getItem(key)!) as {
+        tills: { timestamp: number; pieces: Record<string, number> }[];
+        safes: unknown[];
+      };
+      const first = history.tills[0]!;
+      const earlier = { timestamp: first.timestamp - 24 * 60 * 60 * 1000, pieces: { "5000": 2 } };
+      localStorage.setItem(key, JSON.stringify({ ...history, tills: [earlier, ...history.tills] }));
+    }, storageKey("history"));
     await page.reload();
     await page.getByRole("button", { name: "More options" }).click();
     await page.getByRole("button", { name: "View history" }).click();

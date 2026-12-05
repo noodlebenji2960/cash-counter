@@ -33,23 +33,44 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Close" }).click();
 
       await field(page, "€50 quantity").fill("3");
-      await field(page, "€5 total").fill("3"); // invalid: less than one note
+      await field(page, "€5 total").fill("3"); // less than one note
+      await field(page, "€2 weight in grams").fill("90"); // between ten and eleven coins
       await field(page, "Float target (€)").fill("75");
+      // Both rows now say what is wrong with them, and the float cannot be made.
+      await expect(page.getByRole("alert")).toHaveCount(2);
+      await expect(page.getByText(/cannot make a float/)).toBeVisible();
       await page.getByRole("button", { name: /Float breakdown/ }).click();
       await expectAccessible(page);
     });
 
+    test("a till that is short of its float", async ({ page }) => {
+      await openItem(page, "Till 1");
+      await field(page, "€50 quantity").fill("1");
+      await expect(page.getByText(/short of the float/)).toBeVisible();
+      await expectAccessible(page);
+    });
+
     test("counting a safe", async ({ page }) => {
-      await openItem(page, "Office", "Safe");
+      await openItem(page, "Office", "Safes");
       await field(page, "€2 rolls").fill("4");
       await field(page, "Other item 1 name").fill("Vouchers");
       await expectAccessible(page);
     });
 
-    test("settings and a confirmation", async ({ page }) => {
+    test("settings, a rename, a refused file and a confirmation", async ({ page }) => {
       await page.goto("./");
       await page.getByRole("button", { name: "Settings" }).click();
       await expectAccessible(page);
+
+      await page.getByRole("button", { name: "Rename Till 1" }).click();
+      await page.locator('input[type="file"]').setInputFiles({
+        name: "other.json",
+        mimeType: "application/json",
+        buffer: Buffer.from("{}"),
+      });
+      await expect(page.getByText("That file is not a Cash Counter backup.")).toBeVisible();
+      await expectAccessible(page);
+
       await page.getByRole("button", { name: "Remove Till 2" }).click();
       await expectAccessible(page);
     });
@@ -57,9 +78,26 @@ for (const colorScheme of ["light", "dark"] as const) {
     test("history chart and table", async ({ page }) => {
       await openItem(page, "Till 1");
       await field(page, "€50 quantity").fill("3");
-      await page.getByRole("button", { name: "More options" }).click();
-      await page.getByRole("button", { name: "View history" }).click();
+      await page.getByRole("button", { name: "Back" }).click();
+      await page.getByRole("link", { name: "History" }).click();
       await page.getByRole("button", { name: "Show table" }).click();
+      await expectAccessible(page);
+
+      // And the line that has nothing on it yet.
+      await page.getByRole("combobox", { name: "Show" }).selectOption("safes");
+      await expect(page.getByText("No historical data available")).toBeVisible();
+      await expectAccessible(page);
+    });
+
+    test("the warning that nothing is being saved", async ({ page }) => {
+      await page.addInitScript(() => {
+        Storage.prototype.setItem = () => {
+          throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+        };
+      });
+      await openItem(page, "Till 1");
+      await field(page, "€50 quantity").fill("3");
+      await expect(page.getByRole("alert")).toContainText("Not being saved");
       await expectAccessible(page);
     });
 

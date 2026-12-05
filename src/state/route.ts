@@ -7,22 +7,41 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { ScreenType } from "../domain/types";
 
 export type Route =
-  | { screen: ScreenType; view: "list" }
-  | { screen: ScreenType; view: "detail" | "history"; id: string };
+  | { view: "list"; screen: ScreenType }
+  | { view: "detail"; screen: ScreenType; id: string }
+  /** The history of counts, opening on the tills or on the safes. */
+  | { view: "history"; series: ScreenType };
 
-const SCREENS: ScreenType[] = ["tills", "safe"];
+export const HOME: Route = { view: "list", screen: "tills" };
 
+/** A part of the address as it was before encoding; undefined if it is not valid. */
+function decode(part: string | undefined): string | undefined {
+  try {
+    return part ? decodeURIComponent(part) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Any address at all leads somewhere: what cannot be read falls back to a list. */
 export function parseRoute(hash: string): Route {
-  const [screenPart, id, sub] = hash.replace(/^#\/?/, "").split("/");
-  const screen = SCREENS.find((s) => s === screenPart) ?? "tills";
-  if (!id) return { screen, view: "list" };
-  return { screen, view: sub === "history" ? "history" : "detail", id: decodeURIComponent(id) };
+  const [first, second, third] = hash.replace(/^#\/?/, "").split("/");
+  if (first === "history")
+    return { view: "history", series: second === "safes" ? "safes" : "tills" };
+
+  // "safe" is how the first version spelt it: old links still open.
+  const screen: ScreenType = first === "safes" || first === "safe" ? "safes" : "tills";
+  const id = decode(second);
+  if (!id) return { view: "list", screen };
+  // The first version reached the history through a till or safe.
+  if (third === "history") return { view: "history", series: screen };
+  return { view: "detail", screen, id };
 }
 
 export function routeHash(route: Route): string {
+  if (route.view === "history") return route.series === "safes" ? "#/history/safes" : "#/history";
   if (route.view === "list") return `#/${route.screen}`;
-  const base = `#/${route.screen}/${encodeURIComponent(route.id)}`;
-  return route.view === "history" ? `${base}/history` : base;
+  return `#/${route.screen}/${encodeURIComponent(route.id)}`;
 }
 
 // How many screens deep we are inside the app, stored on each history entry: it tells

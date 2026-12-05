@@ -10,22 +10,26 @@ const resources = {
   es: { translation: es },
 };
 
-export const FALLBACK_LANGUAGE = "en";
-export const SUPPORTED_LANGUAGES = Object.keys(resources);
+export type Language = keyof typeof resources;
+
+export const FALLBACK_LANGUAGE: Language = "en";
+export const SUPPORTED_LANGUAGES = Object.keys(resources) as Language[];
+
+export const isLanguage = (code: string): code is Language =>
+  SUPPORTED_LANGUAGES.some((language) => language === code);
 
 /** The first of the browser's languages that the app speaks. */
-export function detectLanguage(): string {
+export function detectLanguage(): Language {
   const preferred = typeof navigator === "undefined" ? [] : (navigator.languages ?? []);
   return (
-    preferred
-      .map((tag) => tag.toLowerCase().split("-")[0] ?? "")
-      .find((code) => SUPPORTED_LANGUAGES.includes(code)) ?? FALLBACK_LANGUAGE
+    preferred.map((tag) => tag.toLowerCase().split("-")[0] ?? "").find(isLanguage) ??
+    FALLBACK_LANGUAGE
   );
 }
 
 /** A stored choice wins; null (or a language since removed) follows the browser. */
-export function resolveLanguage(choice: string | null): string {
-  return choice && SUPPORTED_LANGUAGES.includes(choice) ? choice : detectLanguage();
+export function resolveLanguage(choice: string | null): Language {
+  return choice && isLanguage(choice) ? choice : detectLanguage();
 }
 
 /**

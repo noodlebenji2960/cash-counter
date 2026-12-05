@@ -46,6 +46,8 @@ describe("ConsentBanner", () => {
     render(<ConsentBanner />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Privacy details" }));
     const dialog = screen.getByRole("dialog", { name: "Privacy" });
+    // A sheet of its own, not a part of the notice: it must not take on the notice's layout.
+    expect(screen.getByRole("region", { name: "Usage statistics" })).not.toContainElement(dialog);
     expect(dialog).toHaveTextContent("Your counts stay with you");
     expect(dialog).toHaveTextContent("Usage statistics are optional");
     expect(within(dialog).getByRole("link", { name: "How Google uses this data" })).toHaveAttribute(

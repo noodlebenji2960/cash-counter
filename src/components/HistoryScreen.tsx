@@ -1,65 +1,72 @@
 import { Table } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { denominations, denomKey } from "../domain/currency";
+import { denomKey, denominations } from "../domain/currency";
 import { denominationLabel, formatDateTime, formatMoney } from "../domain/format";
-import { historySeries, type SeriesKey } from "../domain/history";
+import { historySeries, type Series } from "../domain/history";
 import type { ScreenType } from "../domain/types";
+import { useLocale } from "../i18n/useLocale";
 import { useStore } from "../state/persistentStore";
-import { goBack } from "../state/route";
+import { HOME, goBack } from "../state/route";
 import { historyStore } from "../state/stores";
 import { HistoryChart } from "./HistoryChart";
 import "./HistoryScreen.css";
 import { ScreenHeader } from "./ScreenHeader";
-import { useLocale } from "../i18n/useLocale";
 
 type Props = {
-  /** Where Back leads: the till or safe the history was opened from. */
-  screen: ScreenType;
-  id: string;
+  /** What it opens on: the tills, or the safes when it was reached from one. */
+  series: ScreenType;
 };
 
-/** How the cash in the tills has changed from count to count. */
-export function HistoryScreen({ screen, id }: Props) {
+/** How the cash in the tills, or in the safes, has changed from count to count. */
+export function HistoryScreen({ series: opensOn }: Props) {
   const { t } = useTranslation();
   const locale = useLocale();
   const history = useStore(historyStore);
-  const [series, setSeries] = useState<SeriesKey>("total");
+  const [series, setSeries] = useState<Series>(opensOn);
   const [tableOpen, setTableOpen] = useState(false);
   const seriesId = useId();
 
-  const plotted = denominations.find((d) => denomKey(d) === series);
-  const title = plotted
-    ? t("historyOfDenomination", { denomination: denominationLabel(plotted, locale) })
-    : t("historyOfTotal");
-  const points = historySeries(history, series);
+  const denomination = denominations.find((d) => denomKey(d) === series);
+  const title = denomination
+    ? t("historyOfDenomination", { denomination: denominationLabel(denomination, locale) })
+    : t(series === "safes" ? "historyOfSafes" : "historyOfTotal");
+  const points = historySeries(history, series, denominations);
+  const nothingAtAll = history.tills.length === 0 && history.safes.length === 0;
 
   return (
     <>
-      <ScreenHeader title={t("history")} onBack={() => goBack({ screen, view: "detail", id })} />
+      <ScreenHeader title={t("history")} onBack={() => goBack(HOME)} />
+
+      {/* One row of controls above everything they change. */}
+      {!nothingAtAll && (
+        <div className="history__controls">
+          <label className="caps" htmlFor={seriesId}>
+            {t("series")}
+          </label>
+          <select
+            id={seriesId}
+            className="input"
+            value={series}
+            onChange={(event) => setSeries(event.target.value)}
+          >
+            <option value="tills">{t("seriesTills")}</option>
+            <option value="safes">{t("seriesSafes")}</option>
+            <optgroup label={t("seriesByDenomination")}>
+              {denominations.map((d) => (
+                <option key={d.cents} value={denomKey(d)}>
+                  {denominationLabel(d, locale)}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </div>
+      )}
 
       {points.length === 0 ? (
         <p className="history__empty muted">{t("noHistory")}</p>
       ) : (
         <>
-          {/* One row of controls above everything they change. */}
-          <div className="history__controls">
-            <label htmlFor={seriesId}>{t("series")}</label>
-            <select
-              id={seriesId}
-              className="input"
-              value={series}
-              onChange={(event) => setSeries(event.target.value)}
-            >
-              <option value="total">{t("seriesTotal")}</option>
-              {denominations.map((d) => (
-                <option key={d.value} value={denomKey(d)}>
-                  {denominationLabel(d, locale)}
-                </option>
-              ))}
-            </select>
-          </div>
-
           <figure className="history__figure card">
             <figcaption>{title}</figcaption>
             {/* A new chart for each series, so its line is drawn afresh. */}
@@ -84,8 +91,12 @@ export function HistoryScreen({ screen, id }: Props) {
                 <caption className="visually-hidden">{title}</caption>
                 <thead>
                   <tr>
-                    <th scope="col">{t("date")}</th>
-                    <th scope="col">{t("amount")}</th>
+                    <th className="caps" scope="col">
+                      {t("date")}
+                    </th>
+                    <th className="caps" scope="col">
+                      {t("amount")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

@@ -1,77 +1,58 @@
 import { describe, expect, it } from "vitest";
-import { denominations, findDenomination } from "./currency";
-import { computeSafeTotals, isFilledOther, safeDenominationTotal, safePieces } from "./safe";
-import type { SafeInputs } from "./types";
+import { denominations, type Denomination } from "./currency";
+import { isFilledOther, safePieces, safeRowTotal, safeTotals, type SafeRows } from "./safe";
 
-const denom = (value: number) => findDenomination(value)!;
+const denom = (cents: number): Denomination => denominations.find((d) => d.cents === cents)!;
 
 describe("safePieces", () => {
   it("counts full rolls plus loose coins", () => {
-    // a roll of €2 holds 25
-    expect(safePieces(denom(2), { rolls: "4", loose: "3" })).toBe(103);
+    // a roll of 2-euro coins holds 25
+    expect(safePieces(denom(200), { rolls: 4, loose: 3 })).toBe(103);
   });
 
-  it("counts notes loose only, whatever is in the rolls field", () => {
-    expect(safePieces(denom(20), { rolls: "9", loose: "15" })).toBe(15);
+  it("counts notes loose only: they are never rolled", () => {
+    expect(safePieces(denom(2000), { rolls: 9, loose: 15 })).toBe(15);
   });
 
-  it("treats empty and missing input as nothing", () => {
-    expect(safePieces(denom(1), { rolls: "", loose: "" })).toBe(0);
-    expect(safePieces(denom(1), undefined)).toBe(0);
+  it("is nothing for a row never filled in", () => {
+    expect(safePieces(denom(100), undefined)).toBe(0);
   });
 });
 
-describe("safeDenominationTotal", () => {
-  it("values rolls by their size (2 rolls of 50c = €40)", () => {
-    expect(safeDenominationTotal(denom(0.5), { rolls: "2", loose: "0" })).toBe(40);
+describe("safeRowTotal", () => {
+  it("values rolls by their size (2 rolls of 50c are worth 40.00)", () => {
+    expect(safeRowTotal(denom(50), { rolls: 2, loose: 0 })).toBe(4000);
   });
 
   it("stays exact for small coins (a roll of 1c plus 7)", () => {
-    expect(safeDenominationTotal(denom(0.01), { rolls: "1", loose: "7" })).toBe(0.57);
+    expect(safeRowTotal(denom(1), { rolls: 1, loose: 7 })).toBe(57);
   });
 });
 
-describe("computeSafeTotals", () => {
-  const inputs: SafeInputs = {
-    "20": { rolls: "", loose: "15" }, // €300 loose notes
-    "5": { rolls: "", loose: "22" }, // €110 loose notes
-    "2": { rolls: "4", loose: "" }, // €200 in rolls
-    "0.5": { rolls: "2", loose: "13" }, // €40 in rolls + €6.50 loose
+describe("safeTotals", () => {
+  const rows: SafeRows = {
+    "2000": { rolls: 0, loose: 15 }, // 300.00 in loose notes
+    "500": { rolls: 0, loose: 22 }, // 110.00 in loose notes
+    "200": { rolls: 4, loose: 0 }, // 200.00 in rolls
+    "50": { rolls: 2, loose: 13 }, // 40.00 in rolls and 6.50 loose
   };
 
   it("splits loose notes, loose coins and other items, and adds everything up", () => {
-    const totals = computeSafeTotals(
-      inputs,
-      [{ id: "a", name: "Vouchers", value: "35.5" }],
-      denominations,
-    );
-    expect(totals.looseBillsTotal).toBe(410);
-    expect(totals.looseCoinsTotal).toBe(6.5);
-    expect(totals.denominationsTotal).toBe(656.5);
-    expect(totals.othersTotal).toBe(35.5);
-    expect(totals.grandTotal).toBe(692);
-  });
-
-  it("ignores other items without a usable value", () => {
-    const totals = computeSafeTotals(
-      {},
-      [
-        { id: "a", name: "Note to self", value: "" },
-        { id: "b", name: "Half typed", value: "." },
-        { id: "c", name: "Cheque", value: "10.10" },
-      ],
-      denominations,
-    );
-    expect(totals.othersTotal).toBe(10.1);
-    expect(totals.grandTotal).toBe(10.1);
+    const totals = safeTotals(rows, [{ id: "a", name: "Vouchers", cents: 3550 }], denominations);
+    expect(totals).toEqual({
+      looseNotes: 41000,
+      looseCoins: 650,
+      others: 3550,
+      // 410.00 + 6.50 loose, 240.00 in rolls, 35.50 of other items
+      grandTotal: 69200,
+    });
   });
 
   it("is all zeros for a safe that has never been counted", () => {
-    expect(computeSafeTotals(undefined, undefined, denominations)).toEqual({
-      denominationsTotal: 0,
-      looseCoinsTotal: 0,
-      looseBillsTotal: 0,
-      othersTotal: 0,
+    expect(safeTotals(undefined, undefined, denominations)).toEqual({
+      looseNotes: 0,
+      looseCoins: 0,
+      others: 0,
       grandTotal: 0,
     });
   });
@@ -79,8 +60,8 @@ describe("computeSafeTotals", () => {
 
 describe("isFilledOther", () => {
   it("is filled once it has a name or a value", () => {
-    expect(isFilledOther({ id: "a", name: "Vouchers", value: "" })).toBe(true);
-    expect(isFilledOther({ id: "a", name: "", value: "5" })).toBe(true);
-    expect(isFilledOther({ id: "a", name: "  ", value: "" })).toBe(false);
+    expect(isFilledOther({ id: "a", name: "Vouchers", cents: 0 })).toBe(true);
+    expect(isFilledOther({ id: "a", name: "", cents: 500 })).toBe(true);
+    expect(isFilledOther({ id: "a", name: "  ", cents: 0 })).toBe(false);
   });
 });

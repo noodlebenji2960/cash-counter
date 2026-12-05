@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearTill, updateSettings } from "../state/actions";
 import {
   consentStatus,
+  errorName,
   initAnalytics,
   measurementId,
   pageOf,
   resetAnalytics,
+  screenKind,
   track,
   trackPageView,
 } from "./analytics";
@@ -41,7 +43,7 @@ describe("a build without a measurement id", () => {
   it("loads and queues nothing", () => {
     updateSettings({ analytics: true });
     initAnalytics();
-    trackPageView({ screen: "tills", view: "list" });
+    trackPageView("tills");
     expect(tagScripts()).toHaveLength(0);
     expect(window.dataLayer).toBeUndefined();
   });
@@ -54,7 +56,7 @@ describe("before the user has answered", () => {
 
   it("loads nothing from Google and queues nothing", () => {
     initAnalytics();
-    trackPageView({ screen: "tills", view: "list" });
+    trackPageView("tills");
     track({ name: "pwa_installed" });
     expect(tagScripts()).toHaveLength(0);
     expect(window.dataLayer).toBeUndefined();
@@ -104,7 +106,7 @@ describe("once the user allows statistics", () => {
 
   it("reports the screen that was already showing", () => {
     initAnalytics();
-    trackPageView({ screen: "safe", view: "detail" });
+    trackPageView("safe");
     expect(window.dataLayer).toBeUndefined();
 
     updateSettings({ analytics: true });
@@ -115,8 +117,8 @@ describe("once the user allows statistics", () => {
   it("reports later screens and events", () => {
     updateSettings({ analytics: true });
     initAnalytics();
-    trackPageView({ screen: "tills", view: "detail" });
-    trackPageView({ screen: "tills", view: "history" });
+    trackPageView("till");
+    trackPageView("history");
     clearTill("till-1");
 
     expect(
@@ -138,14 +140,17 @@ describe("once the user allows statistics", () => {
 describe("what is reported about a screen", () => {
   it("is its kind, under the app's folder", () => {
     const base = import.meta.env.BASE_URL;
-    expect(pageOf({ screen: "tills", view: "list" })).toEqual({
-      path: `${base}tills`,
-      title: "Tills",
-    });
-    expect(pageOf({ screen: "safe", view: "history" })).toEqual({
-      path: `${base}safe/history`,
-      title: "History",
-    });
+    expect(pageOf("tills")).toEqual({ path: `${base}tills`, title: "Tills" });
+    expect(pageOf("safe")).toEqual({ path: `${base}safes/detail`, title: "Safe" });
+    expect(pageOf("history")).toEqual({ path: `${base}history`, title: "History" });
+  });
+
+  it("is worked out from the address without keeping any of it", () => {
+    expect(screenKind({ view: "list", screen: "tills" })).toBe("tills");
+    expect(screenKind({ view: "list", screen: "safes" })).toBe("safes");
+    expect(screenKind({ view: "detail", screen: "tills", id: "secret" })).toBe("till");
+    expect(screenKind({ view: "detail", screen: "safes", id: "secret" })).toBe("safe");
+    expect(screenKind({ view: "history", series: "safes" })).toBe("history");
   });
 
   it("never includes the till's id or the real address", () => {
@@ -153,7 +158,7 @@ describe("what is reported about a screen", () => {
     initAnalytics();
     window.history.replaceState(null, "", "#/tills/secret-till-id");
     document.title = "Maria's till";
-    trackPageView({ screen: "tills", view: "detail" });
+    trackPageView("till");
 
     const sent = JSON.stringify(queued());
     expect(sent).not.toContain("secret-till-id");
@@ -181,8 +186,20 @@ describe("when the user says no again", () => {
     expect(document.cookie).toContain("other=kept");
 
     const before = queued().length;
-    trackPageView({ screen: "tills", view: "list" });
+    trackPageView("tills");
     track({ name: "pwa_installed" });
     expect(queued()).toHaveLength(before);
+  });
+});
+
+describe("what is reported about an error", () => {
+  it("is the kind the browser names, and nothing a page could have made up", () => {
+    expect(errorName(new TypeError("could not read Maria's till"))).toBe("TypeError");
+    expect(errorName(new Error("plain"))).toBe("Error");
+
+    class TillOfMaria extends Error {
+      override name = "TillOfMaria";
+    }
+    expect(errorName(new TillOfMaria())).toBe("Other");
   });
 });
