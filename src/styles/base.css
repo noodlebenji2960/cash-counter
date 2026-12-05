@@ -136,6 +136,10 @@ a {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+  /* A hidden radio still wears the browser's own round look, which Chromium will not let a
+     stylesheet square off: without that look it is square like everything else. */
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 /* ── Anything pressed rather than read ────────────────────────────────────── */
