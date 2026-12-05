@@ -9,9 +9,11 @@
   min-height: var(--header, auto);
   margin: calc(max(var(--space-4), env(safe-area-inset-top)) * -1) calc(var(--space-4) * -1)
     var(--space-3);
-  /* The back button's own padding lines its arrow up with the page edge. */
-  padding: calc(max(var(--space-4), env(safe-area-inset-top)) + var(--space-1)) var(--space-2)
-    var(--space-2);
+  /* The arrow on the left and the last icon on the right sit on the page's edges: a button
+     is wider than the 24px icon inside it, by this much on each side. */
+  --icon-inset: calc((var(--tap) - 24px) / 2);
+  padding: calc(max(var(--space-4), env(safe-area-inset-top)) + var(--space-1))
+    calc(var(--space-4) - var(--icon-inset)) var(--space-2);
   background: var(--bg);
 }
 

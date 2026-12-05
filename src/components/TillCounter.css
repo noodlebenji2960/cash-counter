@@ -1,15 +1,18 @@
-/* The till holds less than its float: worth saying, not worth alarm. */
+/* The till holds less than its float: worth saying, not worth alarm. Plain words on the
+   page's edge, no box around them. */
 .till__note {
-  padding: var(--space-3) var(--space-4);
-  background: var(--surface);
-  font-size: var(--text-sm);
+  margin: 0;
+  color: var(--text-2);
 }
 
 /* A band nobody can miss: no choice of the pieces counted adds up to the float. */
 .till__warning {
   display: flex;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  /* Across the whole screen, its words on the page's edge like everything else. */
+  margin-inline: calc(max(var(--space-4), env(safe-area-inset-left)) * -1)
+    calc(max(var(--space-4), env(safe-area-inset-right)) * -1);
+  padding: var(--space-3) max(var(--space-4), env(safe-area-inset-left));
   background: var(--danger-fill);
   color: var(--danger-ink);
   font-size: var(--text-sm);

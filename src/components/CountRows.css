@@ -16,15 +16,15 @@
   grid-template-columns: var(--columns);
   align-items: center;
   gap: 0 var(--space-2);
-  padding: 0 var(--space-2);
+  /* On the page's edge, as everything else on the screen is. */
+  padding: 0 var(--space-4);
 }
 
 /* The column names, small and plain: three of them must fit above three narrow columns. */
 .rows__head {
   padding-bottom: var(--space-1);
   color: var(--text-2);
-  font-size: var(--text-xs);
-  font-weight: var(--strong);
+  font-size: var(--text-sm);
   text-align: right;
 }
 

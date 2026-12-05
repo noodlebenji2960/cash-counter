@@ -21,6 +21,12 @@ type Fixtures = {
   googleRequests: string[];
 };
 
+/**
+ * What a browser says about the page without anything being wrong: Safari does not know the
+ * viewport's interactive-widget (how the page meets the phone's keyboard) and says it ignores it.
+ */
+const BROWSER_NOTES = /^Viewport argument key "interactive-widget" not recognized and ignored\.$/;
+
 export const test = base.extend<Fixtures>({
   consent: [false, { option: true }],
   askInstall: [false, { option: true }],
@@ -46,7 +52,9 @@ export const test = base.extend<Fixtures>({
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
-      if (message.type() === "error") errors.push(message.text());
+      if (message.type() === "error" && !BROWSER_NOTES.test(message.text())) {
+        errors.push(message.text());
+      }
     });
 
     // Runs on every load, so only fill in the answers while nothing is stored yet.
