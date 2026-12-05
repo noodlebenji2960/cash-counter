@@ -35,10 +35,6 @@ jobs:
         run: npm run test:coverage
       - name: Production build
         run: npm run build
-        env:
-          # The build asks GitHub for the repository owner's profile name (the footer
-          # credit). Only this step sees the token, not the package installation above.
-          GITHUB_TOKEN: ${{ github.token }}
 
   e2e:
     name: End-to-end tests
@@ -58,8 +54,6 @@ jobs:
         run: npx playwright install --with-deps
       - name: Build, serve and test in each browser, as computer and as phone
         run: npm run e2e
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
       - name: Keep the report when something failed
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -3,6 +3,10 @@
   "private": true,
   "version": "1.0.0",
   "description": "Count tills and safes by denomination, and split each till into float and banking. Works offline; data stays in the browser.",
+  "author": {
+    "name": "noodlebenji",
+    "url": "https://github.com/noodlebenji2960"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"

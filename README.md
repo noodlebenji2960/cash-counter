@@ -81,8 +81,7 @@ e2e/            Browser tests, including offline use, consent and accessibility
 - `src/domain/currency.ts` is the only file that knows about euros. Labels and amounts are
   formatted by the browser's `Intl`, and the pictures of notes and coins are drawn in code.
 - The page icons and the offline cache are generated at build time from `public/icon.svg`.
-- The footer credits the owner of the repository the app was built from, under the name on
-  their GitHub profile, and links to it.
+- The footer credit is `author` in `package.json`: the name shown and the page it links to.
 
 ## Release
 
