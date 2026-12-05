@@ -1,5 +1,13 @@
 import { ChevronUp } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import type { Cents } from "../domain/money";
 import { Amount } from "./Amount";
 import "./CountLayout.css";
@@ -36,6 +44,27 @@ export function CountLayout({ summary, notice, viewsLabel, views, dock }: Props)
   const [open, setOpen] = useState<string | null>(null);
   const id = useId();
   const section = dock.find((candidate) => candidate.id === open);
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+
+  // An open breakdown fills the screen between the totals at the top and the bar at the
+  // bottom. Where those are depends on how far the page has scrolled, so follow them.
+  const [span, setSpan] = useState({ top: 0, bottom: 0 });
+  useLayoutEffect(() => {
+    if (!open) return;
+    const measure = () =>
+      setSpan({
+        top: Math.max(0, summaryRef.current?.getBoundingClientRect().bottom ?? 0),
+        bottom: barRef.current?.getBoundingClientRect().height ?? 0,
+      });
+    measure();
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+  }, [open]);
 
   // Escape folds an open breakdown away, as it would close a sheet.
   useEffect(() => {
@@ -51,17 +80,29 @@ export function CountLayout({ summary, notice, viewsLabel, views, dock }: Props)
     // The fields of all the views form one set of columns: the keypad's "next" runs on from
     // the notes into the coins.
     <div className="count" data-columns>
-      <div className="count__summary band">{summary}</div>
+      <div className="count__summary band" ref={summaryRef}>
+        {summary}
+      </div>
       {notice}
       <Pivot label={viewsLabel} views={views} />
 
       <div className="dock">
         {section && (
-          <section className="dock__panel" id={`${id}-panel`} aria-label={section.title}>
+          <section
+            className="dock__panel"
+            id={`${id}-panel`}
+            aria-label={section.title}
+            style={
+              {
+                "--panel-top": `${span.top}px`,
+                "--panel-bottom": `${span.bottom}px`,
+              } as CSSProperties
+            }
+          >
             {section.content}
           </section>
         )}
-        <div className="dock__bar">
+        <div className="dock__bar" ref={barRef}>
           {dock.map((item) => (
             <button
               key={item.id}

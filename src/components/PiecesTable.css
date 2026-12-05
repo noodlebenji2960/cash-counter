@@ -49,3 +49,8 @@
   font-size: var(--text-lg);
   font-weight: var(--light);
 }
+
+/* The band is painted on each cell, so no seam shows between them. */
+.pieces tfoot .band > * {
+  background: var(--accent);
+}

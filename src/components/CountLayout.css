@@ -200,10 +200,15 @@
   }
 }
 
-/* The breakdown itself, over the count, scrolling on its own if it is long. */
+/* The breakdown itself, over the whole count: from just under the totals at the top down to
+   the bar at the bottom, scrolling on its own if it is long. */
 .dock__panel {
-  max-height: 55vh;
-  max-height: 55dvh;
+  position: fixed;
+  top: var(--panel-top, 0px);
+  bottom: var(--panel-bottom, var(--dock));
+  left: 0;
+  right: 0;
+  margin-inline: auto;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--surface);

@@ -107,10 +107,13 @@ test.describe("movement", () => {
     await expect(panel).toBeVisible();
     expect(await animationName(panel)).toBe("rise-in");
     await expect(panel.getByRole("row", { name: /Total €100.00/ })).toBeVisible();
-    // It sits above the bar it came from, at the foot of the screen.
+    // It fills the screen from just under the totals at the top down to the bar it came from.
     const bar = (await toggle.boundingBox())!;
     const box = (await panel.boundingBox())!;
+    const summary = (await page.locator(".count__summary").boundingBox())!;
+    expect(Math.abs(box.y - (summary.y + summary.height))).toBeLessThanOrEqual(1);
     expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(Math.round(bar.y) + 1);
+    expect(Math.round(box.y + box.height)).toBeGreaterThanOrEqual(Math.round(bar.y) - 5);
     expect(Math.round(bar.y + bar.height)).toBeGreaterThanOrEqual(page.viewportSize()!.height - 40);
     await toggle.click();
     await expect(panel).toHaveCount(0);
