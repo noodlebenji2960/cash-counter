@@ -1,10 +1,11 @@
-import { ChevronRight } from "lucide-react";
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { computeTotalCash, quantitiesFromInputs } from "../domain/calculations";
 import { denominations } from "../domain/currency";
 import { formatDateTime, formatMoney } from "../domain/format";
 import { computeSafeTotals } from "../domain/safe";
 import type { CashupStates, Config, ScreenType } from "../domain/types";
+import { Amount } from "./Amount";
 import "./ItemList.css";
 import { Link } from "./Link";
 import { useLocale } from "../i18n/useLocale";
@@ -38,31 +39,29 @@ export function ItemList({ screen, config, cashup }: Props) {
         });
 
   return (
-    <ul className="items">
-      {items.map((item) => (
-        <li key={item.id}>
-          <Link className="items__card card" to={{ screen, view: "detail", id: item.id }}>
-            <div className="items__text">
-              <span className="items__name">{item.name}</span>
-              {item.float !== undefined && (
-                <>
-                  <span className="items__line num">
-                    {t("float")}: {formatMoney(item.float, locale)}
-                  </span>
-                  <span className="items__line num">
-                    {/* A till holding less than its float has nothing to bank, not a debt. */}
-                    {t("toBank")}: {formatMoney(Math.max(0, item.total - item.float), locale)}
-                  </span>
-                </>
-              )}
-              <span className="items__line">
-                {item.lastUpdated
-                  ? t("updated", { date: formatDateTime(item.lastUpdated, locale) })
-                  : t("notUpdated")}
-              </span>
-            </div>
-            <span className="items__total num">{formatMoney(item.total, locale)}</span>
-            <ChevronRight className="items__chevron" aria-hidden="true" />
+    <ul className="tiles">
+      {items.map((item, index) => (
+        // --i staggers the entrance: each tile starts a moment after the one before it.
+        <li key={item.id} style={{ "--i": index } as CSSProperties}>
+          <Link className="tile pressable" to={{ screen, view: "detail", id: item.id }}>
+            <Amount className="tile__total" value={item.total} />
+            <span className="tile__name">{item.name}</span>
+            {item.float !== undefined && (
+              <>
+                <span className="tile__line num">
+                  {t("float")}: {formatMoney(item.float, locale)}
+                </span>
+                <span className="tile__line num">
+                  {/* A till holding less than its float has nothing to bank, not a debt. */}
+                  {t("toBank")}: {formatMoney(Math.max(0, item.total - item.float), locale)}
+                </span>
+              </>
+            )}
+            <span className="tile__line">
+              {item.lastUpdated
+                ? t("updated", { date: formatDateTime(item.lastUpdated, locale) })
+                : t("notUpdated")}
+            </span>
           </Link>
         </li>
       ))}

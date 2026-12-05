@@ -1,31 +1,42 @@
+/* Every one-column grid here says its column may shrink: left to itself, a column grows to
+   fit its widest content and would push the count off the side of a small phone. */
 .till {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
 
 .till__results {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
   align-content: start;
 }
 
 .till__summary {
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
 }
 
+/* The answer to "how much is in this till": a solid tile, the figure large and light. */
 .till__total {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  font-weight: 600;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--strong);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .till__total strong {
-  font-size: var(--text-2xl);
-  font-weight: 700;
+  font-size: var(--text-hero);
+  font-weight: var(--light);
+  letter-spacing: 0;
+  line-height: 1.05;
 }
 
 .till__float {
@@ -33,20 +44,22 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
 }
 
 .till__float .input {
   width: 7.5rem;
 }
 
+/* A band nobody can miss: the float cannot be made from what was counted. */
 .till__warning {
   display: flex;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--danger-wash);
-  color: var(--danger);
+  padding: var(--space-3) var(--space-4);
+  background: var(--danger-fill);
+  color: var(--danger-ink);
   font-size: var(--text-sm);
+  animation: rise-in var(--dur) var(--ease-out);
 }
 
 .till__warning svg {

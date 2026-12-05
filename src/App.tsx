@@ -3,12 +3,13 @@ import { useTranslation } from "react-i18next";
 import { trackPageView } from "./analytics/analytics";
 import "./App.css";
 import { AppHeader } from "./components/AppHeader";
+import { Credit } from "./components/Credit";
 import { DetailScreen } from "./components/DetailScreen";
 import { HistoryScreen } from "./components/HistoryScreen";
 import { ItemList } from "./components/ItemList";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { useStore } from "./state/persistentStore";
-import { useRoute } from "./state/route";
+import { navDirection, routeHash, useRoute } from "./state/route";
 import { cashupStore, configStore } from "./state/stores";
 
 export default function App() {
@@ -32,19 +33,24 @@ export default function App() {
   }, [screenName, t]);
 
   return (
-    <main className={`app ${route.view === "detail" ? "app--wide" : ""}`}>
+    <main className={`app ${view === "detail" ? "app--wide" : ""}`}>
       {route.view === "list" && (
-        <>
-          <AppHeader screen={route.screen} onOpenSettings={() => setSettingsOpen(true)} />
-          <ItemList screen={route.screen} config={config} cashup={cashup} />
-          <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-        </>
+        <AppHeader screen={screen} onOpenSettings={() => setSettingsOpen(true)} />
       )}
-      {route.view === "detail" && (
-        // A different till is a different count: start its screen afresh.
-        <DetailScreen key={route.id} screen={route.screen} id={route.id} />
+
+      {/* A new element for every address, so each screen plays its entrance: sliding in
+          from the right going deeper, from the left coming back, fading between tabs. */}
+      <div className="screen" data-nav={navDirection()} key={routeHash(route)}>
+        {route.view === "list" && <ItemList screen={screen} config={config} cashup={cashup} />}
+        {route.view === "detail" && <DetailScreen screen={screen} id={route.id} />}
+        {route.view === "history" && <HistoryScreen screen={screen} id={route.id} />}
+      </div>
+
+      <Credit />
+
+      {route.view === "list" && (
+        <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       )}
-      {route.view === "history" && <HistoryScreen screen={route.screen} id={route.id} />}
     </main>
   );
 }

@@ -1,0 +1,12 @@
+.credit {
+  margin-top: var(--space-6);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.credit a {
+  color: var(--text);
+  font-weight: var(--strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

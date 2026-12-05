@@ -12,9 +12,13 @@ async function expectAccessible(page: Page) {
   ).toEqual([]);
 }
 
+// The markup and colours are the same in every browser: one engine is enough here.
+test.skip(({ browserName }) => browserName !== "chromium", "axe runs in Chromium only");
+
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`accessibility, ${colorScheme}`, () => {
-    test.use({ colorScheme });
+    // Without motion, so that nothing is measured half-way through a fade.
+    test.use({ colorScheme, reducedMotion: "reduce" });
 
     test("list of tills", async ({ page }) => {
       await page.goto("./");

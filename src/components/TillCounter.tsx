@@ -12,6 +12,7 @@ import {
 import { denominations, findDenomination } from "../domain/currency";
 import { currencySymbol, formatMoney } from "../domain/format";
 import type { TillInput, TillInputs } from "../domain/types";
+import { Amount } from "./Amount";
 import { Breakdown } from "./Breakdown";
 import { DenominationGrid } from "./DenominationGrid";
 import { NumberField } from "./NumberField";
@@ -74,13 +75,15 @@ export function TillCounter({
       />
 
       <div className="till__results">
-        <section className="till__summary card">
+        <section className="till__summary">
           <p className="till__total">
             <span>{t("totalCash")}</span>
-            <strong data-testid="total-cash">{formatMoney(totalCash, locale)}</strong>
+            <strong>
+              <Amount value={totalCash} data-testid="total-cash" />
+            </strong>
           </p>
 
-          <label className="till__float">
+          <label className="till__float card">
             <span>{t("floatTarget", { symbol: currencySymbol(locale) })}</span>
             <NumberField
               decimal

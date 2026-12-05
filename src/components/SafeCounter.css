@@ -1,5 +1,6 @@
 .safe {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* may shrink to fit a small phone */
   gap: var(--space-5);
 }
 
@@ -15,13 +16,13 @@
   padding: 0 var(--space-2);
   color: var(--text-2);
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: var(--strong);
   text-align: right;
 }
 
+/* The first column needs no heading on screen: the pictures say what it is. */
 .safe__table th:first-child {
   width: 64px;
-  text-align: left;
 }
 
 .safe__table th:last-child {
@@ -32,19 +33,17 @@
   padding: var(--space-1);
 }
 
-/* A coin's row wears the colour of its bank roll: a stripe and a light wash. */
+/* A coin's row wears the colour of its bank roll: a bar and a light wash. */
 .safe__table td:first-child {
-  border-left: 5px solid transparent;
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  border-left: 6px solid transparent;
 }
 
 .safe__table td:last-child {
   padding-right: var(--space-2);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .safe__table tr[data-roll] td {
-  background: color-mix(in oklab, var(--roll) 12%, transparent);
+  background: color-mix(in oklab, var(--roll) 14%, transparent);
 }
 
 .safe__table tr[data-roll] td:first-child {
@@ -83,11 +82,12 @@
 
 .safe__heading {
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: var(--light);
 }
 
 .safe__others {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -95,6 +95,7 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
   gap: var(--space-2);
+  animation: rise-in var(--dur) var(--ease-out);
 }
 
 .safe__totals {
@@ -128,16 +129,23 @@
 
 .safe__totals dd {
   margin: 0;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
-.safe__grand {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
-  font-weight: 700;
+/* The answer to "how much is in this safe": a solid band across the foot of the panel. */
+.safe__totals .safe__grand {
+  margin: var(--space-2) calc(var(--space-4) * -1) calc(var(--space-4) * -1);
+  padding: var(--space-4);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--strong);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .safe__grand dd {
-  font-size: var(--text-2xl);
-  font-weight: 700;
+  font-size: var(--text-xl);
+  font-weight: var(--light);
+  letter-spacing: 0;
 }

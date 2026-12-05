@@ -6,6 +6,17 @@ const basePath = process.env.BASE_PATH ?? "/";
 const port = 4173;
 const baseURL = `http://localhost:${port}${basePath}`;
 
+// Three browser engines, as computers and as phones. E2E_ENGINES narrows the list on a
+// machine that cannot run them all (WebKit needs system libraries): "chromium,firefox".
+const engines = (process.env.E2E_ENGINES ?? "chromium,firefox,webkit").split(",");
+const projects = [
+  { name: "chromium", engine: "chromium", use: devices["Desktop Chrome"] },
+  { name: "firefox", engine: "firefox", use: devices["Desktop Firefox"] },
+  { name: "webkit", engine: "webkit", use: devices["Desktop Safari"] },
+  { name: "android", engine: "chromium", use: devices["Pixel 7"] },
+  { name: "iphone", engine: "webkit", use: devices["iPhone 14"] },
+].filter((project) => engines.includes(project.engine));
+
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
@@ -17,10 +28,7 @@ export default defineConfig({
     locale: "en-GB",
     trace: "on-first-retry",
   },
-  projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", use: { ...devices["Pixel 7"] } },
-  ],
+  projects: projects.map(({ name, use }) => ({ name, use })),
   webServer: {
     command: `npm run build && npm run preview -- --port ${port} --strictPort`,
     url: baseURL,

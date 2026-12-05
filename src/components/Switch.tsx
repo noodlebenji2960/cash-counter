@@ -11,7 +11,7 @@ type Props = {
 /** An on/off setting: the whole row is the touch target. */
 export function Switch({ label, checked, onChange, icon }: Props) {
   return (
-    <label className="switch">
+    <label className="switch pressable">
       {icon}
       <span className="switch__label">{label}</span>
       <input

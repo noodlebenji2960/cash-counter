@@ -33,6 +33,9 @@ export function NumberField({
       type="text"
       inputMode={decimal ? "decimal" : "numeric"}
       autoComplete="off"
+      autoCorrect="off"
+      autoCapitalize="off"
+      spellCheck={false}
       className={`input input--number ${invalid ? "input--invalid" : ""} ${className}`}
       aria-invalid={invalid || undefined}
       value={draft ?? value}

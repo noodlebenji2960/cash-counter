@@ -3,7 +3,7 @@ import { useState, type FocusEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { sanitizeTotalInput } from "../domain/calculations";
 import { denominations } from "../domain/currency";
-import { currencySymbol, denominationLabel, formatMoney } from "../domain/format";
+import { currencySymbol, denominationLabel } from "../domain/format";
 import {
   computeSafeTotals,
   isFilledOther,
@@ -12,6 +12,7 @@ import {
 } from "../domain/safe";
 import type { OtherEntry, SafeInput, SafeInputs } from "../domain/types";
 import { generateId } from "../state/actions";
+import { Amount } from "./Amount";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DenominationGlyph } from "./DenominationGlyph";
 import { NumberField } from "./NumberField";
@@ -69,7 +70,9 @@ export function SafeCounter({
       <table className="safe__table">
         <thead>
           <tr>
-            <th scope="col">{t("denomination")}</th>
+            <th scope="col">
+              <span className="visually-hidden">{t("denomination")}</span>
+            </th>
             <th scope="col">{t("rolls")}</th>
             <th scope="col">{t("loose")}</th>
             <th scope="col">{t("total")}</th>
@@ -108,7 +111,7 @@ export function SafeCounter({
                   />
                 </td>
                 <td className="safe__amount num">
-                  {formatMoney(safeDenominationTotal(d, input), locale)}
+                  <Amount value={safeDenominationTotal(d, input)} />
                 </td>
               </tr>
             );
@@ -161,25 +164,33 @@ export function SafeCounter({
               <Banknote aria-hidden="true" />
               {t("totalLooseBills")}
             </dt>
-            <dd className="num">{formatMoney(totals.looseBillsTotal, locale)}</dd>
+            <dd className="num">
+              <Amount value={totals.looseBillsTotal} />
+            </dd>
           </div>
           <div>
             <dt>
               <Coins aria-hidden="true" />
               {t("totalLooseCoins")}
             </dt>
-            <dd className="num">{formatMoney(totals.looseCoinsTotal, locale)}</dd>
+            <dd className="num">
+              <Amount value={totals.looseCoinsTotal} />
+            </dd>
           </div>
           <div>
             <dt>
               <StickyNote aria-hidden="true" />
               {t("totalOtherItems")}
             </dt>
-            <dd className="num">{formatMoney(totals.othersTotal, locale)}</dd>
+            <dd className="num">
+              <Amount value={totals.othersTotal} />
+            </dd>
           </div>
           <div className="safe__grand">
             <dt>{t("grandTotal")}</dt>
-            <dd data-testid="grand-total">{formatMoney(totals.grandTotal, locale)}</dd>
+            <dd>
+              <Amount value={totals.grandTotal} data-testid="grand-total" />
+            </dd>
           </div>
         </dl>
       </section>

@@ -4,6 +4,7 @@ import { sanitizeQtyInput, sanitizeTotalInput, validateTillRow } from "../domain
 import { denominations, type Denomination } from "../domain/currency";
 import { denominationLabel } from "../domain/format";
 import type { TillInputs } from "../domain/types";
+import { motionAllowed } from "../state/motion";
 import { DenominationGlyph } from "./DenominationGlyph";
 import "./DenominationGrid.css";
 import { NumberField } from "./NumberField";
@@ -53,7 +54,9 @@ export function DenominationGrid({
 
   const onFocus = (event: FocusEvent<HTMLInputElement>) => {
     if (!autoScroll) return;
-    event.currentTarget.closest(".grid__row")?.scrollIntoView({ block: "start" });
+    event.currentTarget
+      .closest(".grid__row")
+      ?.scrollIntoView({ block: "start", behavior: motionAllowed() ? "smooth" : "auto" });
   };
 
   return (

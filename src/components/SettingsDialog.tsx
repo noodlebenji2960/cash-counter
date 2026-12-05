@@ -1,4 +1,4 @@
-import { Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { consentStatus } from "../analytics/analytics";
@@ -13,6 +13,7 @@ import {
   renameTill,
   updateSettings,
 } from "../state/actions";
+import { promptInstall, useInstallState } from "../state/install";
 import { useStore } from "../state/persistentStore";
 import { configStore, settingsStore } from "../state/stores";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -43,6 +44,7 @@ export function SettingsDialog({ open, onClose }: Props) {
   const [removing, setRemoving] = useState<{ kind: Kind; item: Item } | null>(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const consent = consentStatus(settings.analytics);
+  const install = useInstallState();
 
   return (
     <>
@@ -95,7 +97,7 @@ export function SettingsDialog({ open, onClose }: Props) {
         <fieldset className="settings__section settings__themes">
           <legend className="settings__heading">{t("appearance")}</legend>
           {THEMES.map(({ value, label }) => (
-            <label key={value} className="settings__theme">
+            <label key={value} className="settings__theme pressable">
               <input
                 type="radio"
                 name="theme"
@@ -107,6 +109,23 @@ export function SettingsDialog({ open, onClose }: Props) {
             </label>
           ))}
         </fieldset>
+
+        {/* Offered where it can be done: a button where the browser has an install prompt,
+            the manual steps on iPhone and iPad, nothing once it is installed. */}
+        {(install === "prompt" || install === "ios") && (
+          <section className="settings__section">
+            <h3 className="settings__heading">{t("install")}</h3>
+            <p className="settings__note">{t("installBenefit")}</p>
+            {install === "prompt" ? (
+              <button type="button" className="button" onClick={() => void promptInstall()}>
+                <Download aria-hidden="true" />
+                {t("installApp")}
+              </button>
+            ) : (
+              <p>{t("installIosHint")}</p>
+            )}
+          </section>
+        )}
 
         <section className="settings__section">
           <h3 className="settings__heading">{t("privacy")}</h3>

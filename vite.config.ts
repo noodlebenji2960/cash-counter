@@ -2,7 +2,7 @@
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin, type UserConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 // GitHub Pages serves the app under /<repo>/. The deploy workflow passes that path in
@@ -93,57 +93,88 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
-// VITE_ variables reach the app as import.meta.env. The version is shown in Settings
-// ("1.0.0 (abc1234)"); VITE_GA_MEASUREMENT_ID comes from the environment (see README).
-process.env.VITE_APP_VERSION = `${version} (${commit()})`;
-process.env.VITE_REPOSITORY_URL = repositoryUrl();
+/**
+ * Who the footer credits: the owner of the repository, under the name their GitHub profile
+ * shows (so it follows the profile), linking to that profile. Without a GitHub repository
+ * there is no credit; without an answer from GitHub the account name is used.
+ */
+async function author(repository: string): Promise<{ name: string; url: string }> {
+  const login = /^https:\/\/github\.com\/([^/]+)\//.exec(`${repository}/`)?.[1];
+  if (!login) return { name: "", url: "" };
+  const url = `https://github.com/${login}`;
+  // Tests must not depend on the network.
+  if (process.env.VITEST) return { name: login, url };
+  try {
+    const token = process.env.GITHUB_TOKEN;
+    const response = await fetch(`https://api.github.com/users/${login}`, {
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      signal: AbortSignal.timeout(5000),
+    });
+    const profile = (await response.json()) as { name?: string | null };
+    return { name: (response.ok && profile.name) || login, url };
+  } catch {
+    return { name: login, url };
+  }
+}
 
 // https://vite.dev/config/
-export default defineConfig({
-  base,
-  plugins: [
-    react(),
-    versionFile(),
-    contentSecurityPolicy(),
-    VitePWA({
-      // Tell the user a new version is ready instead of reloading under their fingers.
-      registerType: "prompt",
-      // Every icon size is generated from public/icon.svg at build time.
-      pwaAssets: { image: "public/icon.svg", overrideManifestIcons: true, injectThemeColor: false },
-      manifest: {
-        name: "Cash Counter",
-        short_name: "Cash Counter",
-        description:
-          "Count tills and safes by denomination and split each till into float and banking.",
-        display: "standalone",
-        background_color: "#f4f5f7",
-        theme_color: "#f4f5f7",
-        categories: ["finance", "productivity", "utilities"],
-      },
-      workbox: {
-        // The plugin adds the web manifest itself: listing it here as well gives the cache
-        // list two versions of one file, and the service worker then caches nothing.
-        globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
-        cleanupOutdatedCaches: true,
-      },
-    }),
-  ],
-  test: {
-    environment: "jsdom",
-    setupFiles: ["src/test/setup.ts"],
-    include: ["src/**/*.test.{ts,tsx}"],
-    coverage: {
-      provider: "v8",
-      include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/**/*.d.ts", "src/main.tsx"],
-      reporter: ["text", "html"],
-      // The money logic must stay fully tested; the rest may not slip far.
-      thresholds: {
-        lines: 85,
-        functions: 85,
-        branches: 75,
-        "src/domain/**": { lines: 100, functions: 100, branches: 90 },
+export default defineConfig(async (): Promise<UserConfig> => {
+  // VITE_ variables reach the app as import.meta.env. The version is shown in Settings
+  // ("1.0.0 (abc1234)"); VITE_GA_MEASUREMENT_ID comes from the environment (see README).
+  const repository = repositoryUrl();
+  const credit = await author(repository);
+  process.env.VITE_APP_VERSION = `${version} (${commit()})`;
+  process.env.VITE_REPOSITORY_URL = repository;
+  process.env.VITE_AUTHOR_NAME = credit.name;
+  process.env.VITE_AUTHOR_URL = credit.url;
+
+  return {
+    base,
+    plugins: [
+      react(),
+      versionFile(),
+      contentSecurityPolicy(),
+      VitePWA({
+        // Tell the user a new version is ready instead of reloading under their fingers.
+        registerType: "prompt",
+        // Every icon size is generated from public/icon.svg at build time (pwa-assets.config.ts).
+        pwaAssets: { config: true, overrideManifestIcons: true, injectThemeColor: false },
+        manifest: {
+          name: "Cash Counter",
+          short_name: "Cash Counter",
+          description:
+            "Count tills and safes by denomination and split each till into float and banking.",
+          display: "standalone",
+          // The accent colour: the app opens from a solid tile of it.
+          background_color: "#008a00",
+          theme_color: "#008a00",
+          categories: ["finance", "productivity", "utilities"],
+        },
+        workbox: {
+          // The plugin adds the web manifest itself: listing it here as well gives the cache
+          // list two versions of one file, and the service worker then caches nothing.
+          globPatterns: ["**/*.{js,css,html,svg,png,ico}"],
+          cleanupOutdatedCaches: true,
+        },
+      }),
+    ],
+    test: {
+      environment: "jsdom",
+      setupFiles: ["src/test/setup.ts"],
+      include: ["src/**/*.test.{ts,tsx}"],
+      coverage: {
+        provider: "v8",
+        include: ["src/**/*.{ts,tsx}"],
+        exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/**/*.d.ts", "src/main.tsx"],
+        reporter: ["text", "html"],
+        // The money logic must stay fully tested; the rest may not slip far.
+        thresholds: {
+          lines: 85,
+          functions: 85,
+          branches: 75,
+          "src/domain/**": { lines: 100, functions: 100, branches: 90 },
+        },
       },
     },
-  },
+  };
 });

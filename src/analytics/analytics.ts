@@ -39,6 +39,7 @@ export type AnalyticsEvent =
       params: { setting: "show_weight" | "auto_scroll"; value: "on" | "off" };
     }
   | { name: "pwa_installed"; params?: undefined }
+  // description: the error's type name ("TypeError"), never its message
   | { name: "exception"; params: { description: string; fatal: boolean } };
 
 export type ConsentStatus = "unavailable" | "undecided" | "granted" | "denied";

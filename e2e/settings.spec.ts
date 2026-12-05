@@ -41,10 +41,10 @@ test("switches to Spanish and stays there", async ({ page }) => {
 test("forces the dark appearance", async ({ page }) => {
   await page.getByText("Dark", { exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(16, 18, 20)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute(
     "content",
-    "rgb(16, 18, 20)",
+    "rgb(0, 0, 0)",
   );
 
   await page.reload();

@@ -1,7 +1,11 @@
 import { X } from "lucide-react";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { motionAllowed } from "../state/motion";
 import "./Dialog.css";
+
+/** How long the sheet takes to leave. Dialog.css uses the same time for the exit animation. */
+const EXIT_MS = 180;
 
 type Props = {
   open: boolean;
@@ -15,18 +19,42 @@ type Props = {
 /**
  * Anything shown over the page. Built on the browser's own <dialog>, which traps focus,
  * closes on Escape and on the phone's Back gesture, and hides the page from screen readers.
+ * It slides in, and slides out again before it really closes.
  */
 export function Dialog({ open, title, onClose, children, footer }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const { t } = useTranslation();
+  // Open, closed, or on its way out: the exit animation plays before it really closes.
+  const [phase, setPhase] = useState<"open" | "leaving" | "closed">(open ? "open" : "closed");
+  if (open && phase !== "open") setPhase("open");
+  if (!open && phase === "open") setPhase(motionAllowed() ? "leaving" : "closed");
+
+  // While it slides out, the sheet keeps showing what it showed last: by then its owner has
+  // often already cleared the text (a confirmation whose subject is gone).
+  const [kept, setKept] = useState({ title, children, footer });
+  if (open && (kept.title !== title || kept.children !== children || kept.footer !== footer)) {
+    setKept({ title, children, footer });
+  }
+  const shown = open ? { title, children, footer } : kept;
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
+    if (phase === "open") {
+      if (!dialog.open) dialog.showModal();
+    } else if (phase === "closed") {
+      if (dialog.open) dialog.close();
+    } else {
+      // A timer, not `animationend`: it cannot be missed. Close before dropping the "leaving"
+      // look, or the sheet would start its entrance again for a frame.
+      const timer = window.setTimeout(() => {
+        dialog.close();
+        setPhase("closed");
+      }, EXIT_MS);
+      return () => window.clearTimeout(timer);
+    }
+  }, [phase]);
 
   return (
     // A click that lands on the <dialog> itself is on the dimmed page around the panel.
@@ -34,25 +62,30 @@ export function Dialog({ open, title, onClose, children, footer }: Props) {
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
-      className="dialog"
+      className={`dialog ${phase === "leaving" ? "dialog--leaving" : ""}`}
       aria-labelledby={titleId}
       onClose={onClose}
+      // Escape and the Back gesture ask to close: answer with the animated way out.
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      {open && (
+      {phase !== "closed" && (
         <div className="dialog__panel">
           <header className="dialog__header">
             <h2 id={titleId} className="dialog__title">
-              {title}
+              {shown.title}
             </h2>
             <button type="button" className="icon-button" aria-label={t("close")} onClick={onClose}>
               <X aria-hidden="true" />
             </button>
           </header>
-          <div className="dialog__body">{children}</div>
-          {footer && <footer className="dialog__footer">{footer}</footer>}
+          <div className="dialog__body">{shown.children}</div>
+          {shown.footer && <footer className="dialog__footer">{shown.footer}</footer>}
         </div>
       )}
     </dialog>

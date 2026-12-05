@@ -53,6 +53,8 @@ test.describe("counting a till", () => {
     await page.getByRole("button", { name: "More options" }).click();
     await page.getByRole("switch", { name: "Show weight" }).check();
     await page.getByRole("button", { name: "Close" }).click();
+    // The sheet slides away first; until then the page behind it cannot be typed in.
+    await expect(page.getByRole("dialog")).toBeHidden();
 
     await field(page, "€2 weight in grams").fill("85");
     await expect(field(page, "€2 quantity")).toHaveValue("10");

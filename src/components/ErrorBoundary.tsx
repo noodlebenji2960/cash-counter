@@ -18,10 +18,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error(error, info.componentStack);
-    track({
-      name: "exception",
-      params: { description: `${error.name}: ${error.message}`.slice(0, 150), fatal: true },
-    });
+    // Only the kind of error ("TypeError"): a message could quote something the user typed.
+    track({ name: "exception", params: { description: error.name, fatal: true } });
   }
 
   render(): ReactNode {

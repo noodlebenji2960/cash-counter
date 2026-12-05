@@ -43,7 +43,9 @@ test("keeps working with no connection", async ({ page, context }) => {
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
     .toBe(true);
 
-  await context.setOffline(true);
+  // No connection: from here on, every request that reaches the network fails. (Firefox's
+  // own "offline" switch also blocks pages a service worker could serve, so it is not used.)
+  await context.route("**/*", (route) => route.abort("internetdisconnected"));
   await page.reload();
 
   await expect(page.getByRole("heading", { name: "Cash Counter" })).toBeVisible();

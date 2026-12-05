@@ -11,7 +11,7 @@ type Props = {
 
 const TABS: ScreenType[] = ["tills", "safe"];
 
-/** The app's name, the Tills / Safe tabs and the settings button. */
+/** The app's name in small capitals, then the two sections as large headings to pick from. */
 export function AppHeader({ screen, onOpenSettings }: Props) {
   const { t } = useTranslation();
   return (
@@ -31,7 +31,7 @@ export function AppHeader({ screen, onOpenSettings }: Props) {
         {TABS.map((tab) => (
           <Link
             key={tab}
-            className="top__tab"
+            className="top__tab pressable"
             to={{ screen: tab, view: "list" }}
             replace
             aria-current={tab === screen ? "page" : undefined}

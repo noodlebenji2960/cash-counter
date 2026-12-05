@@ -4,14 +4,43 @@ import i18n, { resolveLanguage } from "../i18n";
 import type { Settings } from "../domain/types";
 import { settingsStore } from "./stores";
 
-function applyTheme(theme: Settings["theme"]): void {
+/**
+ * The page background of the theme now in force. Read from a fresh element: while the
+ * colours are easing over, the page itself would still report the old one.
+ */
+function pageBackground(): string {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;visibility:hidden;background:var(--bg)";
+  document.documentElement.append(probe);
+  const colour = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return colour;
+}
+
+/** A little longer than the colour transition in base.css (--dur-slow). */
+const THEME_SWITCH_MS = 400;
+let switchTimer: number | undefined;
+
+function applyTheme(theme: Settings["theme"], animate: boolean): void {
   const root = document.documentElement;
+  if ((root.dataset.theme ?? "system") === theme) return;
+
+  if (animate) {
+    // For a moment every colour is allowed to ease over instead of snapping.
+    root.classList.add("theme-switching");
+    window.clearTimeout(switchTimer);
+    switchTimer = window.setTimeout(
+      () => root.classList.remove("theme-switching"),
+      THEME_SWITCH_MS,
+    );
+  }
+
   if (theme === "system") delete root.dataset.theme;
   else root.dataset.theme = theme;
 
   // The browser paints its own bars in theme-color. The two tags in index.html follow the
   // system; a forced theme has to override both with the colour actually on screen.
-  const background = getComputedStyle(document.body).backgroundColor;
+  const background = pageBackground();
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
     meta.dataset.system ??= meta.content;
     meta.content = theme === "system" ? (meta.dataset.system ?? meta.content) : background;
@@ -26,11 +55,11 @@ function applyLanguage(choice: Settings["language"]): void {
 
 /** Apply the stored settings now, and again whenever they change. */
 export function syncSettingsToPage(): void {
-  const apply = () => {
+  const apply = (animate: boolean) => {
     const settings = settingsStore.get();
-    applyTheme(settings.theme);
+    applyTheme(settings.theme, animate);
     applyLanguage(settings.language);
   };
-  apply();
-  settingsStore.subscribe(apply);
+  apply(false);
+  settingsStore.subscribe(() => apply(true));
 }

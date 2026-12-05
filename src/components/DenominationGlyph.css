@@ -1,6 +1,7 @@
 /*
  * Notes and coins keep the colours of the real thing in both themes, so they are plain
  * values here rather than theme tokens. The ink is dark on all of them (4.5:1 or better).
+ * A note is a wide block; a coin is a square, its frame the metal of the coin's rim.
  */
 
 .glyph {
@@ -50,7 +51,7 @@
   --glyph-face: #dbb95c;
 }
 
-/* Coins: outer ring, then centre. */
+/* Coins: rim, then centre. */
 .glyph[data-tone="coin-silver-gold"] {
   --glyph-edge: #b9c0c7;
   --glyph-face: #e3bd4f;

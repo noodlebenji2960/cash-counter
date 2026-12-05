@@ -39,6 +39,8 @@ jobs:
         run: npm run build
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          # For the repository owner's profile name (the footer credit).
+          GITHUB_TOKEN: ${{ github.token }}
           # Repository variable; while it is not set the site has no analytics at all.
           VITE_GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

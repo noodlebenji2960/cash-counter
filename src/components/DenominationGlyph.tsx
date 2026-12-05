@@ -1,7 +1,7 @@
 import type { Denomination } from "../domain/currency";
 import { denominationFace, denominationLabel } from "../domain/format";
-import "./DenominationGlyph.css";
 import { useLocale } from "../i18n/useLocale";
+import "./DenominationGlyph.css";
 
 type Props = {
   denomination: Denomination;
@@ -9,7 +9,10 @@ type Props = {
   labelled?: boolean;
 };
 
-/** A small drawing of a note or coin, in its real colours, with its value printed on it. */
+/**
+ * A flat tile for a note or coin, in its real colours, with its value printed on it:
+ * a wide block for a note, a square for a coin (framed in its rim's metal).
+ */
 export function DenominationGlyph({ denomination, labelled = false }: Props) {
   const locale = useLocale();
   const face = denominationFace(denomination, locale);
@@ -21,13 +24,13 @@ export function DenominationGlyph({ denomination, labelled = false }: Props) {
     <svg className="glyph" data-tone={denomination.tone} viewBox="0 0 48 32" {...name}>
       {denomination.kind === "note" ? (
         <>
-          <rect className="glyph__edge" x="1" y="5" width="46" height="22" rx="3" />
-          <rect className="glyph__face" x="3.5" y="7.5" width="41" height="17" rx="1.5" />
+          <rect className="glyph__edge" x="1" y="4" width="46" height="24" />
+          <rect className="glyph__face" x="4" y="7" width="40" height="18" />
         </>
       ) : (
         <>
-          <circle className="glyph__edge" cx="24" cy="16" r="15" />
-          <circle className="glyph__face" cx="24" cy="16" r="10.5" />
+          <rect className="glyph__edge" x="9" y="1" width="30" height="30" />
+          <rect className="glyph__face" x="13" y="5" width="22" height="22" />
         </>
       )}
       <text className="glyph__text" x="24" y="16" textAnchor="middle" dominantBaseline="central">

@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { formatAxisDate, formatAxisMoney, formatDateTime, formatMoney } from "../domain/format";
 import { niceTicks, type HistoryPoint } from "../domain/history";
@@ -9,8 +16,11 @@ const HEIGHT = 280; // includes the band of date labels along the bottom
 // The top margin is where the reading (tooltip) and the latest value's label sit.
 const MARGIN = { top: 46, right: 16, bottom: 30 };
 const TICK_FONT_PX = 11;
-/** Dots on every point only while there are few enough to stay apart. */
+/** A marker on every count only while there are few enough to stay apart. */
 const MAX_MARKERS = 24;
+/** Markers are squares, this many pixels across; the one being read is a little larger. */
+const MARKER = 8;
+const ACTIVE_MARKER = 12;
 
 type Props = {
   points: HistoryPoint[];
@@ -194,35 +204,54 @@ export function HistoryChart({ points, label }: Props) {
 
           {/* The series */}
           {points.length > 1 && <path className="chart__area" d={areaPath} />}
-          {points.length > 1 && <path className="chart__line" d={linePath} />}
+          {/* pathLength makes the line "1 long" whatever its shape, so the stylesheet can
+              draw it from start to end. */}
+          {points.length > 1 && <path className="chart__line" d={linePath} pathLength={1} />}
           {points.length <= MAX_MARKERS &&
-            coords
-              .slice(0, -1)
-              .map((c, i) => (
-                <circle key={points[i]?.timestamp} className="chart__dot" cx={c.x} cy={c.y} r={4} />
-              ))}
-          <circle className="chart__dot" cx={lastCoord.x} cy={lastCoord.y} r={4.5} />
+            coords.slice(0, -1).map((c, i) => (
+              <rect
+                key={points[i]?.timestamp}
+                className="chart__dot"
+                // Each marker appears as the line reaches it.
+                style={{ "--at": i / Math.max(1, coords.length - 1) } as CSSProperties}
+                x={c.x - MARKER / 2}
+                y={c.y - MARKER / 2}
+                width={MARKER}
+                height={MARKER}
+              />
+            ))}
+          <rect
+            className="chart__dot"
+            style={{ "--at": 1 } as CSSProperties}
+            x={lastCoord.x - MARKER / 2}
+            y={lastCoord.y - MARKER / 2}
+            width={MARKER}
+            height={MARKER}
+          />
           {active === null && (
             <text className="chart__end-label" x={plot.right} y={endLabelY} textAnchor="end">
               {formatMoney(last.value, locale)}
             </text>
           )}
 
-          {/* Crosshair */}
+          {/* Crosshair: placed with transforms, so it glides from count to count. */}
           {activeCoord && (
             <>
               <line
                 className="chart__crosshair"
-                x1={activeCoord.x}
-                x2={activeCoord.x}
+                style={{ transform: `translateX(${activeCoord.x}px)` }}
+                x1={0}
+                x2={0}
                 y1={plot.top}
                 y2={plot.bottom}
               />
-              <circle
+              <rect
                 className="chart__dot chart__dot--active"
-                cx={activeCoord.x}
-                cy={activeCoord.y}
-                r={5.5}
+                style={{ transform: `translate(${activeCoord.x}px, ${activeCoord.y}px)` }}
+                x={-ACTIVE_MARKER / 2}
+                y={-ACTIVE_MARKER / 2}
+                width={ACTIVE_MARKER}
+                height={ACTIVE_MARKER}
               />
             </>
           )}

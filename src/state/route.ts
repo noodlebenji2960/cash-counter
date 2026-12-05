@@ -34,6 +34,25 @@ const depth = (): number => {
     : 0;
 };
 
+/** Which way the last move went: deeper in, back out, or sideways between tabs. */
+export type NavDirection = "forward" | "back" | "tab";
+
+let direction: NavDirection = "forward";
+let lastDepth = typeof window === "undefined" ? 0 : depth();
+
+/** For the screen's entrance: a new screen slides in from the side it was reached from. */
+export const navDirection = (): NavDirection => direction;
+
+// The browser's own Back and Forward: work out which one from how deep we now are.
+// Registered before any component subscribes, so the direction is set before they render.
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    const now = depth();
+    direction = now < lastDepth ? "back" : "forward";
+    lastDepth = now;
+  });
+}
+
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
@@ -52,6 +71,8 @@ function subscribe(listener: () => void): () => void {
 export function navigate(route: Route, { replace = false } = {}): void {
   if (replace) window.history.replaceState({ depth: depth() }, "", routeHash(route));
   else window.history.pushState({ depth: depth() + 1 }, "", routeHash(route));
+  direction = replace ? "tab" : "forward";
+  lastDepth = depth();
   // A new screen starts at its top, like a page would.
   window.scrollTo(0, 0);
   notify();
@@ -63,6 +84,8 @@ export function goBack(fallback: Route): void {
     window.history.back();
   } else {
     window.history.replaceState({ depth: 0 }, "", routeHash(fallback));
+    direction = "back";
+    lastDepth = 0;
     notify();
   }
 }

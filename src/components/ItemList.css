@@ -1,48 +1,65 @@
-.items {
+/* Each till or safe is a solid tile: its total in large light type, its name beneath. */
+
+.tiles {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.items__card {
+.tiles li {
+  animation: slide-in var(--dur-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+.tile {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
-
-.items__card:hover {
-  border-color: var(--input-border);
-}
-
-.items__text {
-  display: grid;
-  flex: 1;
+  flex-direction: column;
   gap: 2px;
-  min-width: 0;
+  min-height: 9.5rem;
+  padding: var(--space-4);
+  background: var(--accent);
+  color: var(--accent-ink);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
 
-.items__name {
+/* Pressed, a tile sinks a little under the finger. */
+.tile:active {
+  background: var(--accent-dark);
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .tile:hover {
+    background: var(--accent-dark);
+  }
+}
+
+.tile:focus-visible {
+  outline-offset: 3px;
+}
+
+.tile__total {
+  /* Pushes the name and details to the bottom of the tile. */
+  margin-bottom: auto;
+  font-size: var(--text-2xl);
+  font-weight: var(--light);
+  line-height: 1.1;
+}
+
+.tile__name {
   overflow: hidden;
+  margin-top: var(--space-3);
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: var(--strong);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.items__line {
-  color: var(--text-2);
+.tile__line {
   font-size: var(--text-sm);
-}
-
-.items__total {
-  font-size: var(--text-xl);
-  font-weight: 700;
-}
-
-.items__chevron {
-  flex: none;
-  color: var(--text-2);
 }

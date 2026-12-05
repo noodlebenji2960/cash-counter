@@ -17,6 +17,20 @@ amount to bank. A web app that installs on a phone and works without a connectio
   light or dark appearance.
 - **Private.** Everything you count stays in the browser's storage. There is no server and
   no account.
+- **Made for phones.** Android and iPhone alike: number keypads, large touch targets, nothing
+  hidden behind hover, clear of the notch and home bar, and installable on the home screen
+  (Settings says how on each). It works just as well in a desktop browser.
+
+## Look and feel
+
+Flat and square, in the manner of the Windows "Metro" design language: no rounded corners,
+no shadows, planes told apart by tone, one solid accent colour, tiles, and large light type.
+Everything moves: screens slide in from the side they were reached from, tiles arrive one
+after another, sheets rise and leave, totals swell when they change, the history line draws
+itself. People who ask their device for reduced motion get none of it.
+
+`src/styles/style.test.ts` keeps the look honest: a rounded corner, a drop shadow or a round
+shape added anywhere fails the tests.
 
 ## Develop
 
@@ -27,17 +41,26 @@ npm install
 npm run dev            # http://localhost:5173
 ```
 
-| Command                 | What it does                                               |
-| ----------------------- | ---------------------------------------------------------- |
-| `npm run check`         | Formatting, lint, types and unit tests: run before a push  |
-| `npm test`              | Unit and component tests (Vitest)                          |
-| `npm run test:coverage` | The same, with the coverage gates CI enforces              |
-| `npm run e2e`           | Builds the app and tests it in a real browser (Playwright) |
-| `npm run build`         | Production build into `dist/`                              |
-| `npm run preview`       | Serves `dist/` at http://localhost:4173                    |
-| `npm run format`        | Reformats everything with Prettier                         |
+| Command                 | What it does                                              |
+| ----------------------- | --------------------------------------------------------- |
+| `npm run check`         | Formatting, lint, types and unit tests: run before a push |
+| `npm test`              | Unit and component tests (Vitest)                         |
+| `npm run test:coverage` | The same, with the coverage gates CI enforces             |
+| `npm run e2e`           | Builds the app and tests it in real browsers (Playwright) |
+| `npm run build`         | Production build into `dist/`                             |
+| `npm run preview`       | Serves `dist/` at http://localhost:4173                   |
+| `npm run format`        | Reformats everything with Prettier                        |
 
-The first `npm run e2e` on a machine needs the test browser: `npx playwright install chromium`.
+The browser tests run in three engines (Chromium, Firefox, WebKit) as computers and as an
+Android phone and an iPhone. A machine needs the browsers once: `npx playwright install
+--with-deps`. Where WebKit's system libraries are missing, run the others with
+`E2E_ENGINES=chromium,firefox npm run e2e`; CI always runs all three.
+
+## Browsers
+
+Chrome, Edge and other Chromium browsers from version 111, Firefox from 114, Safari from
+16.4 (iPhone and iPad from iOS 16.4): everything released since early 2023. The build
+rewrites newer CSS for the older of these.
 
 ## How it is built
 
@@ -58,18 +81,21 @@ e2e/            Browser tests, including offline use, consent and accessibility
 - `src/domain/currency.ts` is the only file that knows about euros. Labels and amounts are
   formatted by the browser's `Intl`, and the pictures of notes and coins are drawn in code.
 - The page icons and the offline cache are generated at build time from `public/icon.svg`.
+- The footer credits the owner of the repository the app was built from, under the name on
+  their GitHub profile, and links to it.
 
 ## Release
 
 There is nothing to run by hand.
 
 1. Open a pull request. **CI** checks formatting, lint, types, unit tests with coverage, the
-   production build, and the browser tests on desktop and phone sizes.
+   production build, and the browser tests in three engines at desktop and phone sizes.
 2. Merge to `main`. **Deploy** runs the same checks again, builds for GitHub Pages, publishes,
    and then asks the live site for `version.json` until it answers with the new commit.
 
-`main` is protected: the CI checks must pass before a pull request can merge. Dependabot
-opens weekly pull requests for package and action updates.
+Protect `main` with a ruleset that requires the two CI checks (`Lint, types, unit tests,
+build` and `End-to-end tests`), so a pull request cannot merge while either is failing.
+Dependabot opens weekly pull requests for package and action updates.
 
 Open copies of the app notice a new version and offer to reload; they never reload by
 themselves in the middle of a count. Settings shows the version and commit that is running.

@@ -1,0 +1,7 @@
+.amount {
+  display: inline-block; /* transforms do not apply to inline text */
+}
+
+.amount--changed {
+  animation: pop var(--dur-slow) var(--ease-out);
+}

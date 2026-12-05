@@ -8,4 +8,7 @@ interface ImportMetaEnv {
   readonly VITE_GA_MEASUREMENT_ID?: string;
   /** The project's page on GitHub, for the privacy notice; empty when it cannot be worked out. */
   readonly VITE_REPOSITORY_URL: string;
+  /** Who is credited in the footer, and their profile: the owner of the repository. */
+  readonly VITE_AUTHOR_NAME: string;
+  readonly VITE_AUTHOR_URL: string;
 }

@@ -62,7 +62,8 @@ export function HistoryScreen({ screen, id }: Props) {
 
           <figure className="history__figure card">
             <figcaption>{title}</figcaption>
-            <HistoryChart points={points} label={title} />
+            {/* A new chart for each series, so its line is drawn afresh. */}
+            <HistoryChart key={series} points={points} label={title} />
           </figure>
 
           <button

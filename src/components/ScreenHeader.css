@@ -12,10 +12,12 @@
   min-width: 0;
 }
 
+/* What you are looking at, in large light type. */
 .screen-header__title h1 {
   overflow: hidden;
   font-size: var(--text-xl);
-  font-weight: 700;
+  font-weight: var(--light);
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

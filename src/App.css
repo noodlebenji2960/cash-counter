@@ -1,22 +1,49 @@
-/* One column, phone-first; a till's count may spread into two columns on a wide screen. */
+/* One column, phone-first; a till's count spreads into two columns on a wide screen. */
 
 .app {
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  max-width: 600px;
+  max-width: 720px;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: var(--space-4);
-  padding-top: max(var(--space-4), env(safe-area-inset-top));
-  padding-bottom: max(var(--space-6), env(safe-area-inset-bottom));
+  /* Clear of the notch, the rounded screen corners and the home bar, in either orientation. */
+  padding: max(var(--space-4), env(safe-area-inset-top))
+    max(var(--space-4), env(safe-area-inset-right)) max(var(--space-5), env(safe-area-inset-bottom))
+    max(var(--space-4), env(safe-area-inset-left));
+  /* A screen sliding in must not widen the page while it is under way. */
+  overflow-x: clip;
 }
 
 .app--wide {
-  max-width: 1040px;
+  max-width: 1080px;
 }
 
 /* A screen that is only a message (something broke). */
 .app--message {
-  display: grid;
   gap: var(--space-4);
-  justify-items: start;
+  align-items: flex-start;
   padding-top: var(--space-6);
+}
+
+/* Each screen arrives from the side it was reached from, fast at first and then settling. */
+.screen {
+  flex: 1;
+  animation: screen-in var(--dur-slow) var(--ease-out) both;
+}
+
+.screen[data-nav="forward"] {
+  --screen-from: 56px;
+}
+
+.screen[data-nav="back"] {
+  --screen-from: -56px;
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--screen-from, 0));
+  }
 }

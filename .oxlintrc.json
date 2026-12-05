@@ -22,5 +22,12 @@
       }
     ]
   },
-  "ignorePatterns": ["dist", "dev-dist", "coverage", "playwright-report", "test-results"]
+  "ignorePatterns": [
+    "dist",
+    "dev-dist",
+    "coverage",
+    "playwright-report",
+    "test-results",
+    ".scratch"
+  ]
 }

@@ -11,32 +11,51 @@
 }
 
 .top__name {
-  font-size: var(--text-xl);
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--strong);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
+/* The sections side by side as big light headings: the one showing in full ink, the other
+   faded. The row scrolls sideways if a language needs more room than the screen has. */
 .top__tabs {
   display: flex;
   gap: var(--space-5);
-  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.top__tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .top__tab {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  flex: none;
   min-height: var(--tap);
-  /* Sits on the tab bar's own line, so the selected tab's line replaces it. */
-  margin-bottom: -1px;
-  border-bottom: 2px solid transparent;
   color: var(--text-2);
-  font-weight: 600;
-}
-
-.top__tab:hover {
-  color: var(--text);
+  font-size: clamp(1.75rem, 9vw, var(--text-2xl));
+  font-weight: var(--light);
+  line-height: 1.15;
+  text-transform: lowercase;
+  white-space: nowrap;
+  transition:
+    color var(--dur) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
 
 .top__tab[aria-current="page"] {
-  border-bottom-color: var(--accent);
-  color: var(--accent);
+  color: var(--text);
+}
+
+.top__tab:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .top__tab:hover {
+    color: var(--text);
+  }
 }

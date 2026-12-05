@@ -1,38 +1,48 @@
 /*
- * Every colour, size and radius the app uses. Components only reference these.
- * light-dark() picks a value from the active colour scheme: the system's by default,
- * or the one forced with data-theme (Settings → Appearance).
+ * Every colour, size and movement the app uses. Components only reference these.
+ *
+ * The look is flat: square corners, no shadows, planes told apart by tone alone, one solid
+ * accent colour, and large light type doing the work that decoration would otherwise do.
+ *
+ * light-dark() picks a value from the active colour scheme: the system's by default, or
+ * the one forced with data-theme (Settings → Appearance). The build rewrites it for
+ * browsers that do not know it.
  */
 
 :root {
   color-scheme: light dark;
 
   /* Surfaces */
-  --bg: light-dark(#f4f5f7, #101214);
-  --surface: light-dark(#ffffff, #1a1d20);
-  --surface-sunken: light-dark(#eef0f3, #23272b);
-  --border: light-dark(#d5d9df, #33383e);
-  --input-border: light-dark(#8d949e, #6b727b); /* 3:1 against the surface */
-  --scrim: rgb(0 0 0 / 0.5);
+  --bg: light-dark(#ffffff, #000000);
+  --surface: light-dark(#f2f2f2, #1f1f1f); /* panels */
+  --surface-2: light-dark(#e6e6e6, #2b2b2b); /* a panel on a panel; hover */
+  --sheet: light-dark(#ffffff, #1f1f1f); /* what slides over the page */
+  --rule: light-dark(#d0d0d0, #3a3a3a); /* hairlines between rows */
+  --control-border: light-dark(#6e6e6e, #a6a6a6); /* 3:1 or better on every surface */
 
   /* Ink */
-  --text: light-dark(#16181b, #f1f3f5);
-  --text-2: light-dark(#5a6068, #a3aab2);
-  --placeholder: light-dark(#6b727b, #8a9099);
+  --text: light-dark(#000000, #ffffff);
+  --text-2: light-dark(#5c5c5c, #b3b3b3);
+  --placeholder: light-dark(#6e6e6e, #8f8f8f);
 
-  /* Accent: active tab, primary buttons, focus */
-  --accent: light-dark(#0b6e63, #4fd1bd);
-  --accent-ink: light-dark(#ffffff, #06231f);
-  --accent-wash: light-dark(#e2f2ef, #16302c);
+  /*
+   * Accent: the same in both themes. White on it, and it on white or black, all pass 4.5:1.
+   * It is only ever a fill, a border or a focus mark; text never wears it (on the grey
+   * panels it would be too faint to read).
+   */
+  --accent: #008a00;
+  --accent-dark: #006e00; /* hover and pressed */
+  --accent-ink: #ffffff;
 
   /* Problems and destructive actions */
-  --danger: light-dark(#b3261e, #ff8a80);
-  --danger-wash: light-dark(#fcebe9, #3a1c1a);
+  --danger: light-dark(#c50500, #ff6a5a); /* text and borders */
+  --danger-fill: #c50500; /* bands, with white text */
+  --danger-ink: #ffffff;
 
   /* History chart. --series-1 passes the palette validator on --surface in both modes. */
-  --series-1: light-dark(#0f9485, #2bb5a0);
-  --chart-grid: light-dark(#e7e7e7, #303030);
-  --chart-axis: light-dark(#c2c2c2, #474747);
+  --series-1: #008a00;
+  --chart-grid: light-dark(#dcdcdc, #333333);
+  --chart-axis: light-dark(#a8a8a8, #5a5a5a);
 
   /* Wrapper colours of bank coin rolls */
   --roll-purple: #8e5bd6;
@@ -43,10 +53,9 @@
   --roll-pink: #ec6fa8;
   --roll-grey: #8a9099;
 
-  /* Shape */
-  --radius: 12px;
-  --radius-sm: 8px;
-  --tap: 44px; /* smallest comfortable touch target */
+  /* Shape: one border weight, and a smallest comfortable touch target */
+  --line: 2px;
+  --tap: 44px;
 
   /* Space */
   --space-1: 4px;
@@ -57,15 +66,23 @@
   --space-6: 32px;
 
   /* Type. Inputs stay at 16px or more: below that iOS zooms the page on focus. */
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "Segoe UI", "Segoe WP", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.375rem;
-  --text-2xl: 1.75rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.5rem;
+  --text-hero: 3rem;
+  --light: 300; /* large type is light */
+  --strong: 600;
 
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.06);
+  /* Motion: things arrive fast and settle gently, and nothing bounces. */
+  --ease-out: cubic-bezier(0.1, 0.9, 0.2, 1);
+  --ease-in: cubic-bezier(0.7, 0, 1, 0.5);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 400ms;
 }
 
 :root[data-theme="light"] {

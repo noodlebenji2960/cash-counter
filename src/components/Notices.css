@@ -1,39 +1,50 @@
+/* Messages across the foot of the screen, like an app bar: full width, flat, stacked when
+   there are several. */
+
 .notices {
   position: fixed;
-  right: var(--space-3);
-  bottom: max(var(--space-3), env(safe-area-inset-bottom));
-  left: var(--space-3);
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 10;
   display: grid;
-  gap: var(--space-2);
-  max-width: 560px;
-  margin: 0 auto;
-  /* Only the notices themselves take clicks; the page shows through the gaps. */
-  pointer-events: none;
 }
 
 .notice {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  pointer-events: auto;
+  padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right)) var(--space-4)
+    max(var(--space-4), env(safe-area-inset-left));
+  border-top: 4px solid var(--accent);
+  background: var(--sheet);
+  animation: rise-in var(--dur-slow) var(--ease-out);
+}
+
+/* Only the lowest one has the home bar under it. */
+.notice:last-child {
+  padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+}
+
+.notice > * {
+  width: 100%;
+  max-width: 688px;
+  margin: 0 auto;
 }
 
 .notice__text strong {
   display: block;
+  font-size: var(--text-lg);
+  font-weight: var(--light);
 }
 
 .notice__link {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--strong);
   text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
