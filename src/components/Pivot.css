@@ -15,7 +15,9 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 0.25em;
+  /* As far from its picture as the screen's name is from the back arrow above it, so the
+     two rows of names start in one line. */
+  gap: calc(var(--space-1) + (var(--tap) - 24px) / 2);
   min-height: var(--tap);
   padding: 0;
   border: 0;
@@ -31,11 +33,11 @@
     transform var(--dur-fast) var(--ease-out);
 }
 
-/* Drawn as finely as the light type beside it. */
+/* As big as the back arrow above it, drawn as finely as the light type beside it. */
 .pivot__icon {
   flex: none;
-  width: 0.72em;
-  height: 0.72em;
+  width: 24px;
+  height: 24px;
   stroke-width: 1.5;
 }
 

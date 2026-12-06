@@ -1,0 +1,5 @@
+/* The choices for one till or safe, one under another across the sheet. */
+.menu__choices {
+  display: grid;
+  gap: var(--space-2);
+}

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { motionAllowed } from "../state/motion";
 import "./Pivot.css";
 
@@ -51,6 +51,23 @@ export function Pivot({ label, views }: Props) {
     });
     if (nearest !== active) setActive(nearest);
   };
+
+  // The names are cut off at the screen's edge when they do not all fit, as on a Windows
+  // phone: the row slides along so the one showing is always seen in full.
+  useEffect(() => {
+    const tab = tabs.current[active];
+    const row = tab?.parentElement;
+    if (!tab || !row) return;
+    const shown = row.getBoundingClientRect();
+    const name = tab.getBoundingClientRect();
+    const by =
+      name.right > shown.right
+        ? name.right - shown.right
+        : name.left < shown.left
+          ? name.left - shown.left
+          : 0;
+    if (by !== 0) row.scrollBy?.({ left: by, behavior: motionAllowed() ? "smooth" : "auto" });
+  }, [active]);
 
   // Left and right move between the names, as in any row of tabs.
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {

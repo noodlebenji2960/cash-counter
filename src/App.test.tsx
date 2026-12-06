@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -70,6 +70,92 @@ describe("list of tills", () => {
     expect(document.title).toBe("Safes · Cash Counter");
     await user.click(screen.getByRole("link", { name: /Safe 1/ }));
     expect(document.title).toBe("Safes · Cash Counter");
+  });
+});
+
+describe("a tile's menu", () => {
+  /** Opens a tile's menu the way a mouse does: with the right button. */
+  async function openMenu(name: RegExp) {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByRole("link", { name }) });
+    return { user, menu: screen.getByRole("dialog", { name: name }) };
+  }
+
+  it("opens when a finger rests on a tile, without opening the till as well", () => {
+    vi.useFakeTimers();
+    try {
+      render(<App />);
+      const card = screen.getByRole("link", { name: /Till 2/ });
+      fireEvent.pointerDown(card, { clientX: 10, clientY: 10 });
+      act(() => vi.advanceTimersByTime(499));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole("dialog", { name: "Till 2" })).toBeInTheDocument();
+
+      fireEvent.pointerUp(card);
+      fireEvent.click(card);
+      expect(screen.getByRole("link", { name: /Till 2/ })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not open when the finger moves away: that is a scroll", () => {
+    vi.useFakeTimers();
+    try {
+      render(<App />);
+      const card = screen.getByRole("link", { name: /Till 2/ });
+      fireEvent.pointerDown(card, { clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(card, { clientX: 10, clientY: 40 });
+      act(() => vi.advanceTimersByTime(800));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leads to the till's history", async () => {
+    const { user, menu } = await openMenu(/Till 1/);
+    await user.click(within(menu).getByRole("button", { name: "View history" }));
+    expect(window.location.hash).toBe("#/history/tills/till-1");
+  });
+
+  it("renames the till", async () => {
+    const { user, menu } = await openMenu(/Till 1/);
+    await user.click(within(menu).getByRole("button", { name: "Rename" }));
+    const name = screen.getByLabelText("Name of Till 1");
+    await user.clear(name);
+    await user.type(name, "Front{Enter}");
+    expect(screen.getByRole("link", { name: /Front/ })).toBeInTheDocument();
+  });
+
+  it("clears the count after asking, and only when something is counted", async () => {
+    setTillRow("till-1", "5000", { qty: 3 });
+    const { user, menu } = await openMenu(/Till 1/);
+    await user.click(within(menu).getByRole("button", { name: "Clear the count" }));
+    const ask = screen.getByRole("dialog", { name: "Clear the count" });
+    await user.click(within(ask).getByRole("button", { name: "Clear the count" }));
+    expect(screen.getByRole("link", { name: /Till 1/ })).toHaveTextContent("€0.00");
+
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByRole("link", { name: /Till 1/ }),
+    });
+    expect(
+      within(screen.getByRole("dialog", { name: "Till 1" })).getByRole("button", {
+        name: "Clear the count",
+      }),
+    ).toBeDisabled();
+  });
+
+  it("removes the till after asking", async () => {
+    const { user, menu } = await openMenu(/Till 3/);
+    await user.click(within(menu).getByRole("button", { name: "Remove" }));
+    const ask = screen.getByRole("dialog", { name: /Remove .Till 3./ });
+    await user.click(within(ask).getByRole("button", { name: "Remove" }));
+    expect(screen.queryByRole("link", { name: /Till 3/ })).not.toBeInTheDocument();
+    expect(configStore.get().tills).toHaveLength(2);
   });
 });
 

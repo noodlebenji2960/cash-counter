@@ -62,7 +62,8 @@ test.describe("movement", () => {
   test("a sheet slides away before it closes", async ({ page }) => {
     await page.goto("./");
     await page.getByRole("button", { name: "Settings" }).click();
-    const sheet = page.locator("dialog.dialog").first();
+    // The open one: the list has other sheets waiting, closed, such as a tile's menu.
+    const sheet = page.locator("dialog.dialog[open]");
     await expect(sheet).toBeVisible();
     expect(await animationName(sheet)).toBe("turnstile-in");
 
