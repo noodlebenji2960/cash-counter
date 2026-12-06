@@ -25,8 +25,8 @@ export function DenominationGlyph({ denomination, labelled = false }: Props) {
       className={`glyph glyph--${denomination.kind}`}
       src={pictureOf(denomination)}
       alt={labelled ? denominationLabel(denomination, locale) : ""}
-      width={48}
-      height={48}
+      width={24}
+      height={24}
       draggable={false}
       decoding="async"
     />

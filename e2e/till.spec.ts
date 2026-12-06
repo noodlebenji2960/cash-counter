@@ -209,14 +209,10 @@ test.describe("the total while counting", () => {
     // The names of the views sit over them, and a swipe works anywhere down to the total…
     expect(strip.y).toBeGreaterThanOrEqual(names.y + names.height - 1);
     expect(strip.y + strip.height).toBeGreaterThanOrEqual(foot.y - 24);
-    // …and the rows are in the middle of the space above them, or fill it.
-    const view = page.getByRole("tabpanel", { name: "Coins" });
+    // …and the rows start just under the names, as on a Windows phone: any room to spare is
+    // at the foot, not between the names and what they name.
     const first = (await field(page, "€2 quantity").boundingBox())!;
-    const last = (await field(page, "€0.01 quantity").boundingBox())!;
-    const box = (await view.boundingBox())!;
-    const above = first.y - box.y;
-    const below = box.y + box.height - (last.y + last.height);
-    expect(Math.abs(above - below)).toBeLessThan(60);
+    expect(first.y - (names.y + names.height)).toBeLessThan(24);
   });
 
   test("stays in view however far down the rows are", async ({ page }) => {

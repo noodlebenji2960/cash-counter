@@ -45,15 +45,6 @@
   margin-left: calc(max(var(--space-4), env(safe-area-inset-left)) * -1);
 }
 
-/* Each view's rows sit in the middle of the space; when they are taller than it, they start
-   at its top rather than spilling over the names. */
-.count .pivot__view {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  justify-content: safe center;
-}
-
 /* ── The dock: breakdowns at the foot of the screen, like a phone's app bar ─── */
 
 .dock {

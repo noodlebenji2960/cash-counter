@@ -8,6 +8,9 @@
 .rows {
   display: flex;
   flex-direction: column;
+  /* The column the note or coin sits in: a 24px picture, then the room that starts the first
+     field where the names above start, as far from the picture as they are from theirs. */
+  --picture: calc(24px + var(--space-1) + (var(--tap) - 24px) / 2 - var(--space-2));
 }
 
 .row {

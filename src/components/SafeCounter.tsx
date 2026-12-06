@@ -49,8 +49,8 @@ export function SafeCounter({ name, rows, others, onRowChange, onOthersChange }:
   const pieceRows = (kind: Denomination[]) => {
     const withRolls = kind.some((d) => d.rollSize !== null);
     const columns = withRolls
-      ? "40px minmax(0, 1fr) minmax(0, 1fr) minmax(5.5rem, auto)"
-      : "40px minmax(0, 1fr) minmax(5.5rem, auto)";
+      ? "var(--picture) minmax(0, 1fr) minmax(0, 1fr) minmax(5.5rem, auto)"
+      : "var(--picture) minmax(0, 1fr) minmax(5.5rem, auto)";
     return (
       <div className="rows" style={{ "--columns": columns } as CSSProperties}>
         {kind.map((d) => {

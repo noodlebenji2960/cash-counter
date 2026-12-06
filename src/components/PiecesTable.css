@@ -18,7 +18,7 @@
 
 .pieces td:first-child,
 .pieces th:first-child {
-  width: 64px;
+  width: 24px;
   padding-left: var(--space-4);
   line-height: 0;
   text-align: left;

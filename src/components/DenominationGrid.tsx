@@ -59,8 +59,8 @@ export function DenominationGrid({
   };
 
   const columns = weights
-    ? "40px minmax(0, 1fr) 0.75rem minmax(0, 1fr) 0.75rem minmax(0, 1fr)"
-    : "40px minmax(0, 1fr) 0.75rem minmax(0, 1fr)";
+    ? "var(--picture) minmax(0, 1fr) 0.75rem minmax(0, 1fr) 0.75rem minmax(0, 1fr)"
+    : "var(--picture) minmax(0, 1fr) 0.75rem minmax(0, 1fr)";
 
   return (
     <div className="rows" style={{ "--columns": columns } as CSSProperties}>

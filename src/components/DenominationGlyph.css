@@ -1,22 +1,27 @@
 /* The real note or coin, in a square slot so the columns line up. Notes are cropped details
    standing upright; coins are round, as coins are. */
-/* On a dark page the pictures, made for paper, are brightened: the notes more than the
-   coins, whose silver and gold would otherwise burn out. */
+/* Small as they are, the pictures get more contrast to stay crisp. On a dark page they,
+   made for paper, are brightened too: the notes more than the coins, whose silver and gold
+   would otherwise burn out. */
+.glyph {
+  filter: contrast(1.35);
+}
+
 :root[data-theme="dark"] .glyph--note {
-  filter: brightness(1.3);
+  filter: brightness(1.3) contrast(1.35);
 }
 
 :root[data-theme="dark"] .glyph--coin {
-  filter: brightness(1.1);
+  filter: brightness(1.1) contrast(1.35);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .glyph--note {
-    filter: brightness(1.3);
+    filter: brightness(1.3) contrast(1.35);
   }
 
   :root:not([data-theme="light"]) .glyph--coin {
-    filter: brightness(1.1);
+    filter: brightness(1.1) contrast(1.35);
   }
 }
 
@@ -24,8 +29,9 @@
   display: block;
   flex: none;
   box-sizing: border-box;
-  width: 40px;
-  height: 32px;
+  /* As big as the icons, the back arrow and the pictures by the names above. */
+  width: 24px;
+  height: 24px;
   object-fit: contain;
   /* A picture is not something to drag off the page or long-press to save. */
   -webkit-touch-callout: none;
