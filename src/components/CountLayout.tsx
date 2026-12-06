@@ -34,6 +34,8 @@ type Props = {
   views: PivotView[];
   /** What the whole count comes to, on a band of its own just above the dock. */
   total: { label: string; amount: Cents; testId: string };
+  /** A button at the end of the total's band, such as "more options". */
+  totalAction?: ReactNode;
   /** Kept at the bottom of the screen: breakdowns that unfold upwards. */
   dock: DockItem[];
 };
@@ -43,7 +45,7 @@ type Props = {
  * the notes and the coins are views side by side, and the totals and breakdowns wait at the
  * bottom of the screen, under the header that stays at the top.
  */
-export function CountLayout({ notice, viewsLabel, views, total, dock }: Props) {
+export function CountLayout({ notice, viewsLabel, views, total, totalAction, dock }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   const id = useId();
   const section = dock.find((candidate) => candidate.id === open);
@@ -147,14 +149,15 @@ export function CountLayout({ notice, viewsLabel, views, total, dock }: Props) {
           </section>
         )}
         <div className="dock__foot" ref={barRef}>
-          <p className="dock__total band">
+          <div className="dock__total band">
             <span className="dock__total-label">{total.label}</span>
             <Amount
               className="dock__total-amount"
               value={total.amount}
               data-testid={total.testId}
             />
-          </p>
+            {totalAction}
+          </div>
           <div className="dock__bar">
             {dock.map((item) => (
               <button

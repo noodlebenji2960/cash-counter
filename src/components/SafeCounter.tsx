@@ -1,5 +1,5 @@
 import { Banknote, Coins, Layers, StickyNote, X } from "lucide-react";
-import { useState, type CSSProperties, type FocusEvent } from "react";
+import { useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { denomKey, denominations, type Denomination } from "../domain/currency";
 import { currencySymbol, denominationLabel, formatMoney } from "../domain/format";
@@ -30,6 +30,8 @@ type Props = {
   rows: SafeRows;
   others: OtherItem[];
   onRowChange: (key: string, row: SafeRow) => void;
+  /** A button at the end of the total's band. */
+  totalAction?: ReactNode;
   onOthersChange: (others: OtherItem[]) => void;
 };
 
@@ -40,7 +42,14 @@ const coins = denominations.filter((d) => d.kind === "coin");
 const countText = (count: number): string => (count > 0 ? String(count) : "");
 
 /** Counts a safe: coins in rolls and loose, notes loose, plus anything else worth money. */
-export function SafeCounter({ name, rows, others, onRowChange, onOthersChange }: Props) {
+export function SafeCounter({
+  name,
+  rows,
+  others,
+  onRowChange,
+  onOthersChange,
+  totalAction,
+}: Props) {
   const { t } = useTranslation();
   const locale = useLocale();
   const totals = safeTotals(rows, others, denominations);
@@ -108,6 +117,7 @@ export function SafeCounter({ name, rows, others, onRowChange, onOthersChange }:
   return (
     <CountLayout
       total={{ label: t("totalOf", { name }), amount: totals.grandTotal, testId: "grand-total" }}
+      totalAction={totalAction}
       viewsLabel={t("denomination")}
       views={[
         { id: "coins", label: t("viewCoins"), icon: Coins, content: pieceRows(coins) },

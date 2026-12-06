@@ -21,6 +21,8 @@ type Props = {
   showWeight: boolean;
   autoScroll: boolean;
   onRowChange: (key: string, row: TillRow) => void;
+  /** A button at the end of the total's band. */
+  totalAction?: ReactNode;
 };
 
 const notes = denominations.filter((d) => d.kind === "note");
@@ -59,7 +61,15 @@ function Breakdown({ why, table }: { why: string | null; table: ReactNode }) {
 }
 
 /** Counts one till and shows what stays as the float and what goes to the bank. */
-export function TillCounter({ name, rows, float, showWeight, autoScroll, onRowChange }: Props) {
+export function TillCounter({
+  name,
+  rows,
+  float,
+  showWeight,
+  autoScroll,
+  onRowChange,
+  totalAction,
+}: Props) {
   const { t } = useTranslation();
   const locale = useLocale();
 
@@ -86,6 +96,7 @@ export function TillCounter({ name, rows, float, showWeight, autoScroll, onRowCh
     <CountLayout
       notice={<FloatNote total={total} float={float} split={split} />}
       total={{ label: t("totalOf", { name }), amount: total, testId: "total-cash" }}
+      totalAction={totalAction}
       viewsLabel={t("denomination")}
       views={[
         { id: "coins", label: t("viewCoins"), icon: Coins, content: grid(coins) },

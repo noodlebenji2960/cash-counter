@@ -85,8 +85,21 @@
 
 .dock__total-amount {
   flex: none;
+  margin-left: auto;
   font-size: var(--text-xl);
   font-weight: var(--light);
+}
+
+/* A button on the band, its icon's edge on the page's edge, in the band's own ink. */
+.dock__total .icon-button {
+  align-self: center;
+  margin: calc(var(--space-2) * -1) calc((var(--tap) - 24px) / -2) calc(var(--space-2) * -1) 0;
+  color: inherit;
+}
+
+.dock__total .icon-button:active {
+  background: var(--accent-ink);
+  color: var(--accent);
 }
 
 .dock__bar {

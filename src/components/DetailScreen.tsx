@@ -1,4 +1,3 @@
-import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isFilledOther } from "../domain/safe";
@@ -42,7 +41,7 @@ function hasCount(count: TillCount | SafeCount | undefined): boolean {
   return rows || ("others" in count && count.others.some(isFilledOther));
 }
 
-/** One till or safe: its count, with clear and "more options" in the header. */
+/** One till or safe: its count, with "more options" (clearing among them) on the total's band. */
 export function DetailScreen({ screen, id }: Props) {
   const { t } = useTranslation();
   const config = useStore(configStore);
@@ -65,6 +64,17 @@ export function DetailScreen({ screen, id }: Props) {
   const anyCounted = config[screen].some((each) => hasCount(counts[each.id]));
   const float = cashup.floats[id] ?? DEFAULT_FLOAT;
 
+  const more = (
+    <button
+      type="button"
+      className="icon-button"
+      aria-label={t("moreOptions")}
+      onClick={() => setOptionsOpen(true)}
+    >
+      <MoreIcon />
+    </button>
+  );
+
   return (
     <>
       <ScreenHeader
@@ -79,26 +89,7 @@ export function DetailScreen({ screen, id }: Props) {
           })),
         }}
         onBack={() => goBack({ view: "list", screen })}
-      >
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("moreOptions")}
-          onClick={() => setOptionsOpen(true)}
-        >
-          <MoreIcon />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("clearAll")}
-          // Nothing counted anywhere, nothing to clear.
-          disabled={!anyCounted}
-          onClick={() => setConfirmingClear(true)}
-        >
-          <Trash2 aria-hidden="true" />
-        </button>
-      </ScreenHeader>
+      />
 
       {isTill ? (
         <TillCounter
@@ -108,6 +99,7 @@ export function DetailScreen({ screen, id }: Props) {
           showWeight={settings.showWeight}
           autoScroll={settings.autoScroll}
           onRowChange={(key, row) => setTillRow(id, key, row)}
+          totalAction={more}
         />
       ) : (
         <SafeCounter
@@ -116,6 +108,7 @@ export function DetailScreen({ screen, id }: Props) {
           others={cashup.safes[id]?.others ?? []}
           onRowChange={(key, row) => setSafeRow(id, key, row)}
           onOthersChange={(others) => setSafeOthers(id, others)}
+          totalAction={more}
         />
       )}
 
@@ -163,6 +156,12 @@ export function DetailScreen({ screen, id }: Props) {
         settings={settings}
         onChange={updateSettings}
         onClose={() => setOptionsOpen(false)}
+        // Nothing counted anywhere, nothing to clear.
+        canClear={anyCounted}
+        onClear={() => {
+          setOptionsOpen(false);
+          setConfirmingClear(true);
+        }}
         onViewHistory={() => {
           setOptionsOpen(false);
           navigate({ view: "history", series: screen, id });

@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { motionAllowed } from "../state/motion";
 import "./Pivot.css";
+import { useScrollFade } from "./useScrollFade";
 
 export type PivotView = {
   id: string;
@@ -28,6 +29,8 @@ export function Pivot({ label, views }: Props) {
   const strip = useRef<HTMLDivElement>(null);
   const panels = useRef<(HTMLElement | null)[]>([]);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const nameRow = useRef<HTMLDivElement>(null);
+  useScrollFade(nameRow);
   const id = useId();
 
   const show = (index: number) => {
@@ -80,7 +83,7 @@ export function Pivot({ label, views }: Props) {
   };
 
   const names = (
-    <div className="pivot__tabs" role="tablist" aria-label={label}>
+    <div className="pivot__tabs fade-row" role="tablist" aria-label={label} ref={nameRow}>
       {views.map((view, index) => (
         <button
           key={view.id}

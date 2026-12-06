@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { Route } from "../state/route";
 import { Link } from "./Link";
 import "./ScreenHeader.css";
+import { useScrollFade } from "./useScrollFade";
 
 export type HeaderTab = { id: string; label: string; to: Route };
 
@@ -25,6 +26,7 @@ type Props = {
 export function ScreenHeader({ title, subtitle, onBack, tabs, children }: Props) {
   const { t } = useTranslation();
   const nav = useRef<HTMLElement>(null);
+  useScrollFade(nav);
   const current = tabs?.current;
   // Moving to another tab brings the row back to its start, where that tab now is.
   useLayoutEffect(() => {
@@ -50,7 +52,7 @@ export function ScreenHeader({ title, subtitle, onBack, tabs, children }: Props)
           {title}
         </h1>
         {tabs && (
-          <nav className="screen-header__tabs" aria-label={tabs.label} ref={nav}>
+          <nav className="screen-header__tabs fade-row" aria-label={tabs.label} ref={nav}>
             {ordered.map((item) => (
               <Link
                 key={item.id}

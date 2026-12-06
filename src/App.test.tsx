@@ -18,6 +18,14 @@ async function open(name: string, tab?: "Safes") {
 
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 
+/** "Clear all", in the "more options" sheet that opens from the total's band. */
+async function clearButton(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "More options" }));
+  return within(screen.getByRole("dialog", { name: "More options" })).getByRole("button", {
+    name: "Clear all",
+  });
+}
+
 /** Open a breakdown from the bar at the foot of the screen; its table is then the one shown. */
 async function openBreakdown(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
   await user.click(screen.getByRole("button", { name }));
@@ -410,18 +418,19 @@ describe("counting a till", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual(["Till 3", "Till 1", "Till 2"]);
-    // The trash is the last button, with "more options" before it.
-    const buttons = screen
-      .getAllByRole("button")
-      .map((button) => button.getAttribute("aria-label"));
-    expect(buttons.indexOf("More options") + 1).toBe(buttons.indexOf("Clear all"));
+    // "More options" is on the total's band, and clearing is inside it, not in the header.
+    expect(screen.getByRole("button", { name: "More options" }).closest(".dock__total")).not.toBe(
+      null,
+    );
+    expect(screen.queryByRole("button", { name: "Clear all" })).not.toBeInTheDocument();
   });
 
   it("lets the clear button be pressed only when there is something to clear", async () => {
     const user = await open("Till 1");
-    expect(screen.getByRole("button", { name: "Clear all" })).toBeDisabled();
+    expect(await clearButton(user)).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Close" }));
     await user.type(field("€50 quantity"), "3");
-    expect(screen.getByRole("button", { name: "Clear all" })).toBeEnabled();
+    expect(await clearButton(user)).toBeEnabled();
   });
 
   describe("by weight", () => {
@@ -481,14 +490,14 @@ describe("counting a till", () => {
     const user = await open("Till 1");
     await user.type(field("€50 quantity"), "3");
 
-    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    await user.click(await clearButton(user));
     const question = screen.getByRole("dialog", { name: "Clear all" });
     expect(question).toHaveTextContent("Clear what has been counted? This cannot be undone.");
     await user.click(within(question).getByRole("button", { name: "Cancel" }));
     expect(field("€50 quantity")).toHaveValue("3");
 
     // Only this till: the others keep their count.
-    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    await user.click(await clearButton(user));
     await user.click(
       within(screen.getByRole("dialog", { name: "Clear all" })).getByRole("button", {
         name: "Only Till 1",
@@ -501,12 +510,12 @@ describe("counting a till", () => {
     expect(historyStore.get().tills["till-1"]?.map((point) => point.pieces["5000"])).toEqual([3]);
 
     // Now this one is empty: only "all tills" is left to do.
-    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    await user.click(await clearButton(user));
     const again = screen.getByRole("dialog", { name: "Clear all" });
     expect(within(again).getByRole("button", { name: "Only Till 1" })).toBeDisabled();
     await user.click(within(again).getByRole("button", { name: "All tills" }));
     expect(cashupStore.get().tills["till-2"]?.rows).toEqual({});
-    expect(screen.getByRole("button", { name: "Clear all" })).toBeDisabled();
+    expect(await clearButton(user)).toBeDisabled();
   });
 
   it("goes back to the list", async () => {
@@ -614,8 +623,8 @@ describe("counting a safe", () => {
     await user.type(field("€2 rolls"), "4");
     await user.type(field("Other item 1 name"), "Vouchers");
 
-    // One way to clear, in the header, as on a till.
-    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    // One way to clear, in "more options", as on a till.
+    await user.click(await clearButton(user));
     const question = screen.getByRole("dialog", { name: "Clear all" });
     expect(within(question).getByRole("button", { name: "All safes" })).toBeEnabled();
     await user.click(within(question).getByRole("button", { name: "Only Safe 1" }));
