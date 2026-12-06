@@ -83,7 +83,11 @@ test.describe("counting a till", () => {
     await openItem(page, "Till 1");
     await expect(page.getByText(/short of the float/)).toBeHidden();
     await field(page, "€50 quantity").fill("1");
-    await expect(page.getByText("€50.00 short of the float")).toBeVisible();
+    // A warning sign on the float's button, and the words at the top of its list.
+    await expect(page.locator(".dock__alert")).toBeVisible();
+    await expect(
+      (await openBreakdown(page, "Float breakdown")).getByText("€50.00 short of the float"),
+    ).toBeVisible();
     await expect(page.getByText(/cannot make a float/)).toBeHidden();
   });
 

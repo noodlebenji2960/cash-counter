@@ -46,7 +46,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     test("a till that is short of its float", async ({ page }) => {
       await openItem(page, "Till 1");
       await field(page, "€50 quantity").fill("1");
-      await expect(page.getByText(/short of the float/)).toBeVisible();
+      await openBreakdown(page, "Float breakdown");
+      await expect(page.locator(".till__note")).toBeVisible();
       await expectAccessible(page);
     });
 

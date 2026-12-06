@@ -276,7 +276,16 @@ describe("counting a till", () => {
     const user = await open("Till 1");
     await user.type(field("€50 quantity"), "1");
 
-    expect(screen.getByText("€50.00 short of the float")).toBeInTheDocument();
+    // Marked on the float's button, and said at the top of its list.
+    expect(
+      screen.getByRole("button", { name: /Float breakdown.*€50.00 short of the float/ }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Float breakdown/ }));
+    expect(
+      within(screen.getByRole("region", { name: "Float breakdown" })).getByText(
+        "€50.00 short of the float",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/cannot make a float/)).not.toBeInTheDocument();
     expect(screen.getByTestId("to-bank")).toHaveTextContent("€0.00");
 

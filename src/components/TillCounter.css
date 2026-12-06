@@ -1,8 +1,18 @@
-/* The till holds less than its float: worth saying, not worth alarm. Plain words on the
-   page's edge, no box around them. */
+/* The till holds less than its float, said at the top of the float's list: worth saying,
+   not worth alarm. Plain words with the warning sign its button shows, no box around them. */
 .till__note {
+  display: flex;
+  align-items: center;
+  /* The sign as big as the icons, the words starting where the names and fields do. */
+  gap: calc(var(--space-1) + (var(--tap) - 24px) / 2);
   margin: 0;
-  color: var(--text-2);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+
+.till__note svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
 }
 
 /* A band nobody can miss: no choice of the pieces counted adds up to the float. */

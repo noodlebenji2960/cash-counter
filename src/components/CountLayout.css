@@ -142,6 +142,14 @@
   color: var(--text-2);
 }
 
+/* The warning sign beside a button's name: in the name's own ink, as big as its capitals. */
+.dock__alert {
+  width: 1.15em;
+  height: 1.15em;
+  margin-left: var(--space-1);
+  vertical-align: -0.2em;
+}
+
 .dock__amount {
   grid-column: 1;
   font-size: clamp(0.9375rem, 4.2vw, 1.0625rem);

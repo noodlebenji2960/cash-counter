@@ -92,9 +92,16 @@ export function TillCounter({
     />
   );
 
+  // Still counting, or a till that really is short: said in the float's own list, and marked
+  // on its button, plainly rather than as an error.
+  const short =
+    split.outcome === "short" && total > 0
+      ? t("floatShort", { amount: formatMoney(float - total, locale) })
+      : null;
+
   return (
     <CountLayout
-      notice={<FloatNote total={total} float={float} split={split} />}
+      notice={<FloatOver float={float} split={split} />}
       total={{ label: t("totalOf", { name }), amount: total, testId: "total-cash" }}
       totalAction={totalAction}
       viewsLabel={t("denomination")}
@@ -108,11 +115,20 @@ export function TillCounter({
           label: t("float"),
           title: t("floatBreakdown"),
           amount: split.floatTotal,
+          alert: short ?? undefined,
           content: (
-            <Breakdown
-              why={floatEmpty(total, float, t)}
-              table={<PiecesTable caption={t("floatBreakdown")} pieces={split.float} />}
-            />
+            <>
+              {short && (
+                <p className="till__note">
+                  <TriangleAlert aria-hidden="true" />
+                  <span>{short}</span>
+                </p>
+              )}
+              <Breakdown
+                why={floatEmpty(total, float, t)}
+                table={<PiecesTable caption={t("floatBreakdown")} pieces={split.float} />}
+              />
+            </>
           ),
         },
         {
@@ -133,26 +149,10 @@ export function TillCounter({
   );
 }
 
-/** How the float came out, when there is something to say about it. */
-function FloatNote({
-  total,
-  float,
-  split,
-}: {
-  total: Cents;
-  float: Cents;
-  split: ReturnType<typeof splitFloat>;
-}) {
+/** A band nobody can miss when no choice of the pieces counted makes the float exactly. */
+function FloatOver({ float, split }: { float: Cents; split: ReturnType<typeof splitFloat> }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  // Still counting, or a till that really is short: said plainly, not as an error.
-  if (split.outcome === "short" && total > 0) {
-    return (
-      <p className="till__note">
-        {t("floatShort", { amount: formatMoney(float - total, locale) })}
-      </p>
-    );
-  }
   if (split.outcome === "over") {
     return (
       <p className="till__warning">

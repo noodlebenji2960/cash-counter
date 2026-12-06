@@ -1,4 +1,4 @@
-import { ChevronUp } from "lucide-react";
+import { ChevronUp, TriangleAlert } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -24,6 +24,9 @@ export type DockItem = {
   content: ReactNode;
   /** For tests, on its amount. */
   testId?: string;
+  /** Something to look at in it, such as a float still short: a warning sign beside its name,
+      and these words for screen readers. */
+  alert?: string;
 };
 
 type Props = {
@@ -170,7 +173,9 @@ export function CountLayout({ notice, viewsLabel, views, total, totalAction, doc
               >
                 <span className="dock__label caps">
                   {item.label}
+                  {item.alert && <TriangleAlert className="dock__alert" aria-hidden="true" />}
                   {item.title && <span className="visually-hidden"> ({item.title})</span>}
+                  {item.alert && <span className="visually-hidden">: {item.alert}</span>}
                 </span>
                 {item.amount !== undefined && (
                   <Amount className="dock__amount" value={item.amount} data-testid={item.testId} />
