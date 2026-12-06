@@ -49,16 +49,10 @@ export function SafeCounter({ name, rows, others, onRowChange, onOthersChange }:
   const pieceRows = (kind: Denomination[]) => {
     const withRolls = kind.some((d) => d.rollSize !== null);
     const columns = withRolls
-      ? "48px minmax(0, 1fr) minmax(0, 1fr) minmax(5.5rem, auto)"
-      : "48px minmax(0, 1fr) minmax(5.5rem, auto)";
+      ? "40px minmax(0, 1fr) minmax(0, 1fr) minmax(5.5rem, auto)"
+      : "40px minmax(0, 1fr) minmax(5.5rem, auto)";
     return (
       <div className="rows" style={{ "--columns": columns } as CSSProperties}>
-        <div className="rows__head" aria-hidden="true">
-          <span />
-          {withRolls && <span>{t("rolls")}</span>}
-          <span>{t("loose")}</span>
-          <span>{t("total")}</span>
-        </div>
         {kind.map((d) => {
           const key = denomKey(d);
           const row = rows[key] ?? EMPTY_SAFE_ROW;
@@ -83,7 +77,8 @@ export function SafeCounter({ name, rows, others, onRowChange, onOthersChange }:
                     onValueChange={(text) => onRowChange(key, { ...row, rolls: parseQty(text) })}
                     onKeyDown={enterMovesDown}
                     data-column="rolls"
-                    placeholder="0"
+                    // What goes in each column, said inside its empty fields.
+                    placeholder={t("rolls")}
                     maxLength={5}
                     enterKeyHint="next"
                   />
@@ -96,7 +91,7 @@ export function SafeCounter({ name, rows, others, onRowChange, onOthersChange }:
                 onValueChange={(text) => onRowChange(key, { ...row, loose: parseQty(text) })}
                 onKeyDown={enterMovesDown}
                 data-column="loose"
-                placeholder="0"
+                placeholder={t("loose")}
                 maxLength={6}
                 enterKeyHint="next"
               />

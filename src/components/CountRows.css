@@ -10,29 +10,12 @@
   flex-direction: column;
 }
 
-.rows__head,
 .row {
   display: grid;
   grid-template-columns: var(--columns);
-  align-items: center;
   gap: 0 var(--space-2);
   /* On the page's edge, as everything else on the screen is. */
   padding: 0 var(--space-4);
-}
-
-/* The column names, small and plain: three of them must fit above three narrow columns. */
-.rows__head {
-  padding-bottom: var(--space-1);
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  text-align: right;
-}
-
-.rows__head span {
-  padding-right: var(--space-2);
-}
-
-.row {
   /* As tall as a breakdown's row, and every field fills its height: the whole row is the
      place to tap. */
   align-items: stretch;
@@ -66,6 +49,8 @@
   border-color: transparent;
   background: transparent;
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 22%, transparent);
+  /* Light, like the rest of the large type: 16px stays, or an iPhone zooms in on a tap. */
+  font-weight: var(--light);
 }
 
 /* The states of a field win over its resting look above, whatever order the styles load in.

@@ -74,7 +74,7 @@ test("switches to Spanish at once and stays there", async ({ page }) => {
   // Fields write decimals with the comma the amounts beside them use.
   await page.getByRole("link", { name: /Caja 1/ }).click();
   const total = page.locator("#till-50-total");
-  await expect(total).toHaveAttribute("placeholder", "0,00");
+  await expect(total).toHaveAttribute("placeholder", "Total");
   await total.click();
   await page.keyboard.type("12.5");
   await expect(total).toHaveValue("12,5");

@@ -755,7 +755,7 @@ describe("settings", () => {
     await user.click(await screen.findByRole("link", { name: /Caja 1/ }));
 
     const total = field("Total de 0,50 €");
-    expect(total).toHaveAttribute("placeholder", "0,00");
+    expect(total).toHaveAttribute("placeholder", "Total");
     await user.type(total, "12.5");
     expect(total).toHaveValue("12,5");
     await user.tab();

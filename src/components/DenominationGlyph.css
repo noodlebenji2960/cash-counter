@@ -24,8 +24,8 @@
   display: block;
   flex: none;
   box-sizing: border-box;
-  width: 48px;
-  height: 40px;
+  width: 40px;
+  height: 32px;
   object-fit: contain;
   /* A picture is not something to drag off the page or long-press to save. */
   -webkit-touch-callout: none;

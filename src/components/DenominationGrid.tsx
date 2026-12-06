@@ -59,24 +59,11 @@ export function DenominationGrid({
   };
 
   const columns = weights
-    ? "48px minmax(0, 1fr) 0.75rem minmax(0, 1fr) 0.75rem minmax(0, 1fr)"
-    : "48px minmax(0, 1fr) 0.75rem minmax(0, 1fr)";
+    ? "40px minmax(0, 1fr) 0.75rem minmax(0, 1fr) 0.75rem minmax(0, 1fr)"
+    : "40px minmax(0, 1fr) 0.75rem minmax(0, 1fr)";
 
   return (
     <div className="rows" style={{ "--columns": columns } as CSSProperties}>
-      <div className="rows__head" aria-hidden="true">
-        <span />
-        <span>{t("qty")}</span>
-        <span />
-        {weights && (
-          <>
-            <span>{t("weightGrams")}</span>
-            <span />
-          </>
-        )}
-        <span>{t("total")}</span>
-      </div>
-
       {denominations.map((d, index) => {
         const key = denomKey(d);
         const row = rows[key];
@@ -117,7 +104,8 @@ export function DenominationGrid({
               onValueChange={(text) => onRowChange(key, rowFromQty(text))}
               onKeyDown={enterMovesDown}
               data-column="qty"
-              placeholder="0"
+              // What goes in each column, said inside its empty fields: no row of headings.
+              placeholder={t("qty")}
               maxLength={6}
               enterKeyHint={enterKeyHint}
             />
@@ -138,7 +126,7 @@ export function DenominationGrid({
                   onKeyDown={enterMovesDown}
                   data-column="weight"
                   invalid={problem?.kind === "weightBetween"}
-                  placeholder="0"
+                  placeholder={t("weightGrams")}
                   maxLength={8}
                   enterKeyHint={enterKeyHint}
                 />
@@ -160,7 +148,7 @@ export function DenominationGrid({
               onKeyDown={enterMovesDown}
               data-column="total"
               invalid={problem !== undefined && problem.kind !== "weightBetween"}
-              placeholder="0.00"
+              placeholder={t("total")}
               maxLength={10}
               enterKeyHint={enterKeyHint}
             />

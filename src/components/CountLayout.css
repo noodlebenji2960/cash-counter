@@ -140,7 +140,7 @@
 
 .dock__amount {
   grid-column: 1;
-  font-size: clamp(0.9375rem, 4.2vw, var(--text-lg));
+  font-size: clamp(0.9375rem, 4.2vw, 1.0625rem);
   font-weight: var(--light);
   white-space: nowrap;
 }
