@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "i18next": "^27.2.11",
-    "lucide-react": "^1.87.0",
+    "lucide-react": "^1.89.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",
@@ -47,10 +47,10 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.1",
-    "oxlint": "^1.96.0",
+    "oxlint": "^1.97.0",
     "prettier": "^3.10.2",
     "typescript": "~7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "workbox-build": "^7.4.1"
